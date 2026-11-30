@@ -1756,6 +1756,179 @@ end GroupOccupation
 
 end GroupFiltration
 
+
+section RecordMoments
+
+open Finset SwarmRawTimeStrictSum RawInitialPathLaw
+
+private theorem tsum_measure_before_eq_mul_limsup
+    {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    {D : Ω → ℕ} (hD : Measurable D) (A : ℕ → Set Ω) (hA : ∀ r, MeasurableSet (A r))
+    (q : ℕ → ℝ)
+    (hpos : 0 < (∫⁻ ω, (D ω : ℝ≥0∞) ∂μ).toReal)
+    (hfin : (∫⁻ ω, (D ω : ℝ≥0∞) ∂μ) ≠ ∞)
+    (hlim : Tendsto q atTop
+      (𝓝 ((∑' r : ℕ, μ.real {ω | r < D ω ∧ ω ∈ A r}) / (∫⁻ ω, (D ω : ℝ≥0∞) ∂μ).toReal))) :
+    (∑' r : ℕ, μ {ω | r < D ω ∧ ω ∈ A r}) =
+      (∫⁻ ω, (D ω : ℝ≥0∞) ∂μ) * ENNReal.ofReal (limsup q atTop) := by
+  let b := ∫⁻ ω, (D ω : ℝ≥0∞) ∂μ
+  let B (r : ℕ) := {ω | r < D ω ∧ ω ∈ A r}
+  let a := ∑' r : ℕ, μ (B r)
+  have ha : a ≠ ∞ := by
+    apply ne_top_of_le_ne_top hfin
+    change (∑' r : ℕ, μ (B r)) ≤ b
+    rw [tsum_measure_before_eq_lintegral_count μ hD A hA]
+    apply lintegral_mono
+    intro ω
+    calc
+      _ ≤ ∑ _ ∈ Finset.range (D ω), (1 : ℝ≥0∞) :=
+        Finset.sum_le_sum fun r _ => indicator_le_self' (fun _ _ => zero_le) ω
+      _ = _ := by simp
+  have he : limsup q atTop = a.toReal / b.toReal := by
+    rw [hlim.limsup_eq]
+    congr 1
+    exact (ENNReal.tsum_toReal_eq (fun r => measure_ne_top μ (B r))).symm
+  change a = b * ENNReal.ofReal (limsup q atTop)
+  calc
+    a = ENNReal.ofReal a.toReal := (ENNReal.ofReal_toReal ha).symm
+    _ = ENNReal.ofReal (b.toReal * limsup q atTop) := by
+      rw [he, mul_comm b.toReal, div_mul_cancel₀ _ hpos.ne']
+    _ = _ := by rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hfin]
+
+
+
+-- Summability of the weighted stretched exponential bound.
+private theorem summable_weighted_duration_bound {c : ℝ} (hc : 0 < c) :
+    Summable (fun n : ℕ => (2 * (n : ℝ) + 1) * Real.exp (-c * (n : ℝ) ^ (1 / 3 : ℝ))) := by
+  have h := (isLittleO_exp_neg_mul_rpow_atTop hc (-9)).comp_tendsto
+    ((tendsto_rpow_atTop (by norm_num : (0 : ℝ) < 1 / 3)).comp
+      (tendsto_natCast_atTop_atTop (R := ℝ)))
+  have hp : (fun n : ℕ => ((n : ℝ) ^ (1 / 3 : ℝ)) ^ (-9 : ℝ)) =
+      fun n : ℕ => (n : ℝ) ^ (-3 : ℝ) := by
+    funext n
+    rw [← Real.rpow_mul (Nat.cast_nonneg n)]
+    norm_num
+  have hb := h.bound (show (0 : ℝ) < 1 by norm_num)
+  rw [hp] at hb
+  apply (Real.summable_nat_rpow.mpr (show (-2 : ℝ) < -1 by norm_num)).mul_left 3 |>.of_norm_bounded_eventually_nat
+  filter_upwards [hb, eventually_ge_atTop (1 : ℕ)] with n hn hn₁
+  have hnpos : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
+  have hnge : (1 : ℝ) ≤ n := by exact_mod_cast hn₁
+  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _),
+    abs_of_nonneg (Real.rpow_nonneg hnpos.le _), one_mul] at hn
+  rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+  calc
+    _ ≤ (3 * (n : ℝ)) * (n : ℝ) ^ (-3 : ℝ) :=
+      mul_le_mul (by linarith) hn (Real.exp_pos _).le (by positivity)
+    _ = 3 * (n : ℝ) ^ (-2 : ℝ) := by
+      rw [mul_assoc, ← Real.rpow_one (n : ℝ), ← Real.rpow_add hnpos]
+      norm_num
+
+-- The square of a natural number as a sum of successive odd integers.
+private theorem sum_odd_ennreal (k : ℕ) :
+    (∑ u ∈ range k, ((2*u+1 : ℕ) : ℝ≥0∞)) = ((k^2 : ℕ) : ℝ≥0∞) := by
+  have he : (∑ u ∈ range k, (2*u+1 : ℕ)) = k^2 := by
+    induction k with
+    | zero => simp
+    | succ k ih => rw [sum_range_succ, ih]; ring
+  exact_mod_cast he
+
+-- Lemma record-average: finite second moment of record durations before D.
+theorem record_duration_second_moment (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    (∫⁻ U, ∑ r ∈ range (firstLevel p m U),
+      (((recordDuration (posPath p m U) r).toNat ^ 2 : ℕ) : ℝ≥0∞) ∂μ) ≠ ∞ := by
+  dsimp only
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let _ : IsProbabilityMeasure μ := SwarmFB.seedCond_isProbabilityMeasure
+    (SwarmSeed.strictPos_measure_ne_zero hp₀ hp₁ hm hN)
+  let D := firstLevel (N := N) p m
+  let X := posPath (N := N) p m
+  let b := ∫⁻ U, (D U : ℝ≥0∞) ∂μ
+  let A (r u : ℕ) := {U : Array N | (u : ℕ∞) < recordDuration (X U) r}
+  let q (u : ℕ) := limsup (fun r => (arrayMeasure N).real (A r u)) atTop
+  have hD := measurable_firstLevel (N := N) p m
+  have hA (r u : ℕ) : MeasurableSet (A r u) :=
+    ((measurable_recordDuration r).comp (measurable_posPath p m N))
+      (MeasurableSet.of_discrete (s := Set.Ioi (u : ℕ∞)))
+  have hb₀ : 0 < b.toReal :=
+    (tendsto_record_duration_tail_occupation hp₀ hp₁ hm hN 0).1
+  have hb : b ≠ ∞ :=
+    (tendsto_record_duration_tail_occupation hp₀ hp₁ hm hN 0).2.1
+  have hfactor (u : ℕ) : (∑' r : ℕ, μ {U | r < D U ∧ U ∈ A r u}) =
+      b * ENNReal.ofReal (q u) :=
+    tsum_measure_before_eq_mul_limsup μ hD (fun r => A r u) (fun r => hA r u)
+      _ hb₀ hb (tendsto_record_duration_tail_occupation hp₀ hp₁ hm hN u).2.2
+  have hq (u : ℕ) : 0 ≤ q u := by
+    change 0 ≤ limsup _ atTop
+    rw [(tendsto_record_duration_tail_occupation (N := N) hp₀ hp₁ hm hN u).2.2.limsup_eq]
+    exact div_nonneg (tsum_nonneg fun _ => measureReal_nonneg) ENNReal.toReal_nonneg
+  obtain ⟨C,c,hC,hc,_,hW⟩ := record_interval_tails N m p hN hm hp₀ hp₁
+  have htail : ∀ᶠ u : ℕ in atTop, q u ≤ C * Real.exp (-c * (u : ℝ) ^ (1 / 3 : ℝ)) := by
+    filter_upwards [hW, eventually_ge_atTop (1 : ℕ)] with u hu hu₁
+    by_cases h : m < N
+    · rw [if_pos h] at hu
+      refine hu.trans (mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr ?_) hC.le)
+      apply mul_le_mul_of_nonpos_left _ (neg_nonpos.mpr hc.le)
+      exact Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast hu₁) (by norm_num)
+    · rwa [if_neg h] at hu
+  have hs : Summable (fun u : ℕ => (2 * (u : ℝ) + 1) * q u) := by
+    apply ((summable_weighted_duration_bound hc).mul_left C).of_norm_bounded_eventually_nat
+    filter_upwards [htail] with u hu
+    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+    calc
+      _ ≤ (2 * (u : ℝ) + 1) * (C * Real.exp (-c * (u : ℝ) ^ (1 / 3 : ℝ))) :=
+        mul_le_mul_of_nonneg_left hu (by positivity)
+      _ = _ := by ring
+  let B (r u : ℕ) := {U : Array N | r < D U ∧ U ∈ A r u}
+  let g (r u : ℕ) := (B r u).indicator (fun _ => (((2*u+1 : ℕ) : ℝ≥0∞)))
+  have hB (r u : ℕ) : MeasurableSet (B r u) :=
+    (measurableSet_Ioi.preimage hD).inter (hA r u)
+  have hg (r u : ℕ) : Measurable (g r u) := measurable_const.indicator (hB r u)
+  have hbound : (∫⁻ U, ∑ r ∈ range (D U),
+      (((recordDuration (X U) r).toNat ^ 2 : ℕ) : ℝ≥0∞) ∂μ) ≤
+      ∫⁻ U, ∑' u : ℕ, ∑' r : ℕ, g r u U ∂μ := by
+    apply lintegral_mono
+    intro U
+    rw [ENNReal.tsum_comm]
+    calc
+      _ ≤ ∑ r ∈ range (D U), ∑' u : ℕ, g r u U := by
+        apply sum_le_sum
+        intro r hr
+        rw [← sum_odd_ennreal]
+        calc
+          _ = ∑ u ∈ range (recordDuration (X U) r).toNat, g r u U := by
+            apply sum_congr rfl
+            intro u hu
+            have hlt : (u : ℕ∞) < recordDuration (X U) r := by
+              have h := mem_range.mp hu
+              exact (ENat.natCast_lt_natCast.mpr h).trans_le ENat.coe_toNat_le
+            exact (Set.indicator_of_mem (show U ∈ B r u from ⟨mem_range.mp hr,hlt⟩) _).symm
+          _ ≤ _ := ENNReal.sum_le_tsum _
+      _ ≤ _ := ENNReal.sum_le_tsum _
+  -- Expand both sums by Tonelli's theorem.
+  have htotal : (∫⁻ U, ∑' u : ℕ, ∑' r : ℕ, g r u U ∂μ) =
+      b * ∑' u : ℕ, ENNReal.ofReal ((2 * (u : ℝ) + 1) * q u) := by
+    rw [lintegral_tsum (fun u => (Measurable.tsum fun r => hg r u).aemeasurable),
+      ← ENNReal.tsum_mul_left]
+    apply tsum_congr
+    intro u
+    rw [lintegral_tsum (fun r => (hg r u).aemeasurable)]
+    have hinner : (∑' r : ℕ, ∫⁻ U, g r u U ∂μ) =
+        (((2*u+1 : ℕ) : ℝ≥0∞)) * ∑' r : ℕ, μ (B r u) := by
+      rw [← ENNReal.tsum_mul_left]
+      apply tsum_congr
+      intro r
+      rw [g, lintegral_indicator (hB r u), setLIntegral_const]
+    rw [hinner, hfactor u, mul_left_comm, ENNReal.ofReal_mul (by positivity)]
+    congr 2
+    push_cast
+    simp
+  exact ne_top_of_le_ne_top (by rw [htotal]; exact ENNReal.mul_ne_top hb hs.tsum_ofReal_ne_top) hbound
+
+end RecordMoments
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -1810,3 +1983,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.outside_minimum_occupation_failure_le_exp
 
 #print axioms ManuscriptStatements.outside_minimum_occupation_all_scales
+
+#print axioms ManuscriptStatements.record_duration_second_moment
