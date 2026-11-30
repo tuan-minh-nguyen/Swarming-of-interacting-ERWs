@@ -1,4 +1,4 @@
-name: Diameter proof checks
+name: Lean and manuscript checks
 
 on:
   push:

@@ -65,11 +65,11 @@ Its proof covers all three parameter regimes.
 
 ## Verification
 
-[![Lean and manuscript checks](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml/badge.svg?branch=main)](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml)
+[![Lean and manuscript checks](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/lean-checks.yml/badge.svg?branch=main)](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/lean-checks.yml)
 
 The project uses Lean 4.33.1 with dependencies pinned in
 [lean-toolchain](lean-toolchain) and [lake-manifest.json](lake-manifest.json).
-The [GitHub Actions workflow](.github/workflows/diameter-checks.yml) checks
+The [GitHub Actions workflow](.github/workflows/lean-checks.yml) checks
 the Lean proofs and manuscript statements on every push to `main`.
 Only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound`
 are permitted.

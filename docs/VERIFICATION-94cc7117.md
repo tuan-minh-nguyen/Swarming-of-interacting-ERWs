@@ -59,7 +59,7 @@ all supporting lemmas.
 ## Reproduction and evidence
 
 Follow the root [verification commands](../README.md#verification) and
-[CI definition](../.github/workflows/diameter-checks.yml). Use
+[CI definition](../.github/workflows/lean-checks.yml). Use
 [audit/TwoTheorems.lean](../audit/TwoTheorems.lean) to re-check the three
 principal exports.
 
