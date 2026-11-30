@@ -2035,6 +2035,56 @@ theorem first_regeneration_independence (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
 
 end FirstRegenerationIndependence
 
+
+section SeparatedGroups
+
+open Swarming.Trajectory SepGroup.Model Cookie SwarmJointDrift
+
+-- Proposition group: all deterministic comparisons, for the actual trajectory.
+theorem separated_group_gap (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (U : Array N) (n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) (hJ : J.Nonempty)
+    (hsep : Sep p m U n I J) :
+    0 ≤ ((I.inf' hI (fun i => X p m U n i) : ℤ) : ℝ) -
+          ((J.sup' hJ (fun j => X p m U n j) : ℤ) : ℝ) ∧
+      ((I.inf' hI (fun i => X p m U n i) : ℤ) : ℝ) -
+          ((J.sup' hJ (fun j => X p m U n j) : ℤ) : ℝ) ≤ WA p m U n I J hI hJ := by
+  refine ⟨?_, gap_le_WA p m U hp₀.le hp₁.le hI hJ hsep⟩
+  obtain ⟨i,hi,he⟩ := Finset.exists_mem_eq_inf' hI (fun i => X p m U n i)
+  obtain ⟨j,hj,hf⟩ := Finset.exists_mem_eq_sup' hJ (fun j => X p m U n j)
+  rw [he,hf]
+  have h := hsep.2 i hi j hj
+  have hmax : X p m U n j ≤ runMax p m U j n := by
+    exact Finset.le_sup' (fun t => (trajectory p m U t).pos j) (Finset.mem_range.mpr (by omega))
+  exact sub_nonneg.mpr (by exact_mod_cast (show X p m U n j ≤ X p m U n i by omega))
+
+theorem group_potential_comparison (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (U : Array N) (n : ℕ)
+    (A : Finset (Fin N)) (i : Fin N) (hi : i ∈ A) :
+    (∀ x : ℕ, (x : ℤ) < runMax p m U i n →
+      omegaAt p m U i (x : ℤ) ≤ wA p m U n A x ∧
+      hfix (wA p m U n A) x ≤ hfix (omegaN p m U i) x) ∧
+    hfix (wA p m U n A) (runMax p m U i n).toNat ≤
+      hprev (omegaN p m U i) (runMax p m U i n).toNat + 2 := by
+  have hi' : i ∈ (Aᶜ)ᶜ := by simpa
+  refine ⟨?_, ?_⟩
+  · intro x hx
+    exact ⟨by simpa using omegaAt_le_wA p m U hp₀.le (n := n) (J := Aᶜ) hi' hx,
+      by simpa using hcomp_h p m U hp₀.le hp₁.le (n := n) (J := Aᶜ) hi' hx⟩
+  · simpa using hcomp_h_runMax p m U hp₀.le hp₁.le (n := n) (J := Aᶜ) hi'
+
+-- The position-filtration version; the revealed-uniform version is separate.
+theorem separated_group_position_drift (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) (hJ : J.Nonempty) (hid : Disjoint I J) :
+    condExp (posFilt N p m n) (arrayMeasure N)
+      (fun U => ({U | Sep p m U n I J}).indicator
+        (fun U => WA p m U (n + 1) I J hI hJ - WA p m U n I J hI hJ) U)
+      ≤ᵐ[arrayMeasure N] 0 :=
+  SwarmJointDrift.Wdrift_sep hp₀ hp₁ m n I J hI hJ hid
+
+end SeparatedGroups
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -2094,3 +2144,7 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.first_regeneration_past_factor
 #print axioms ManuscriptStatements.first_regeneration_independence
+
+#print axioms ManuscriptStatements.separated_group_gap
+#print axioms ManuscriptStatements.group_potential_comparison
+#print axioms ManuscriptStatements.separated_group_position_drift
