@@ -104,8 +104,9 @@ theorem sublinear_diameter (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     ∀ᵐ U ∂arrayMeasure N,
       Tendsto (fun n : ℕ => pathDiameter n (posPath p m U) / (n : ℝ))
         atTop (nhds 0) := by
-  simpa only [pathDiameter, posPath, DiamAssembly.XA, SepGroup.Model.X] using
-    (DiamAssemblyHcomp.diam_actual (N := N) hp₀ hp₁ hm hN)
+  filter_upwards [DiamAssemblyHcomp.diam_actual (N := N) hp₀ hp₁ hm hN] with U hU
+  change Tendsto (fun n : ℕ => ((LeaderDescent.spreadZ (DiamAssembly.XA p m U) n : ℤ) : ℝ) / (n : ℝ)) atTop (nhds 0)
+  exact hU
 
 -- First assertion of Proposition transience.
 theorem transience_to_right (N m : ℕ) (p : ℝ)
@@ -214,7 +215,8 @@ theorem spatial_moments (N m : ℕ) (p : ℝ) (hp₀ : 1 / 2 < p)
         ((1 + SwarmMarks.YfunGN p N n hN (SwarmLogRatio.siteMarksN p m U)) ^ s)
           ∂(arrayMeasure N) ≤ ENNReal.ofReal (C * (Real.log ((n : ℝ) + 2)) ^ s)) := by
   obtain ⟨ha, hb⟩ := SwarmLogRatio.spatial_G_array (N := N) hp₀ hp₁ hm hN
-  refine ⟨SwarmLogRatio.expmom_G_array hp₀ hp₁ hm, ha, ?_⟩
+  obtain ⟨c, hc, C, hC, hmoment⟩ := SwarmLogRatio.expmom_G_array (N := N) hp₀ hp₁ hm
+  refine ⟨⟨c, C, hc, hC, hmoment⟩, ha, ?_⟩
   intro s hs
   exact hb s (by omega)
 
