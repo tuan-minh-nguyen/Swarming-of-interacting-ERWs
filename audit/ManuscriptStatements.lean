@@ -2897,6 +2897,330 @@ theorem occupation_comparison (p : ℝ) (m : ℕ) (ε : ℝ)
   change _ ≤ _ - _ - (_ - _) + ε*((t : ℝ)-(s : ℝ)) + C*∑ x ∈ Finset.Ico (r s) W, g x
   linarith only [h,hJ]
 
+-- The conditional first differences of the potential.
+theorem occupation_projected_weights (N m n : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (j : Fin N) (g : ℕ) :
+    ∀ᵐ U ∂arrayMeasure N,
+      (arrayMeasure N)[(fun V => SwarmMarks.hof p (SwarmLogRatio.siteMarks p m V j)
+        ((recVal j (prefOf p m n V)).toNat + g)) | enlFilt p m n] U =
+      (1 + aRec p m) / (1 - aRec p m) + aRec p m ^ g *
+        ((arrayMeasure N)[(fun V => SwarmMarks.hof p (SwarmLogRatio.siteMarks p m V j)
+          ((recVal j (prefOf p m n V)).toNat + 0)) | enlFilt p m n] U -
+          (1 + aRec p m) / (1 - aRec p m)) := by
+  filter_upwards [eRec_eq_condExp hp₀ hp₁ m (n := n) j g,
+    eRec_eq_condExp hp₀ hp₁ m (n := n) j 0] with U hg h0
+  rw [← hg, ← h0]
+  exact eRec_closed_form p m n j (aRec_ne_one hp₀ hp₁ m) g U
+
+-- The conditional potential at a site above the record.
+theorem occupation_projected_potential (N m n : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (j : Fin N) (g : ℕ) :
+    ∀ᵐ U ∂arrayMeasure N,
+      projH p m j n U (recVal j (prefOf p m n U) + (g : ℤ)) =
+        SwarmOcc.Hpot (siteH p m j U) (recVal j (prefOf p m n U)) +
+          (g : ℝ) * ((1 + aRec p m) / (1 - aRec p m)) +
+          (eRec p m n j 0 U - (1 + aRec p m) / (1 - aRec p m)) *
+            ((1 - aRec p m ^ g) / (1 - aRec p m)) := by
+  filter_upwards [ae_forall_projH_closed_form hp₀ hp₁ m (n := n) j] with U hU
+  exact hU _ g rfl
+
+theorem occupation_correction_bounds (p ε : ℝ) (m : ℕ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hε : 0 < ε) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (b : ℝ), 1 ≤ b → ∀ g : ℤ,
+      SwarmOcc.Fcorr (aRec p m) ε b g ≤ 0 ∧
+      |SwarmOcc.Fcorr (aRec p m) ε b g| ≤ C * b ^ 2 ∧
+      |SwarmOcc.Fcorr (aRec p m) ε b (g+1) -
+        SwarmOcc.Fcorr (aRec p m) ε b g| ≤ 2 * b / (1 - aRec p m) := by
+  have ha₀ := zero_le_aRec hp₀ hp₁ m
+  have ha₁ := aRec_lt_one hp₀ hp₁ m
+  refine ⟨(ε * (1-aRec p m)^2)⁻¹, by positivity, ?_⟩
+  intro b hb g
+  refine ⟨SwarmOcc.Fcorr_nonpos _ _ _ _, ?_,
+    SwarmOcc.Fcorr_succ_sub_abs_le ha₀ ha₁ (zero_le_one.trans hb) hε g⟩
+  rw [mul_comm, ← div_eq_mul_inv]
+  exact SwarmOcc.Fcorr_abs_le ha₀ ha₁ (zero_le_one.trans hb) hε g
+
+theorem occupation_conditional_drift (N m t : ℕ) (p ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (hε : 0 < ε)
+    (i j : Fin N) (hij : i ≠ j) :
+    (fun U : Array N => SwarmOcc.occInd
+      (fun s => (trajectory p m U s).pos i) (fun s => runMax p m U j s) t - ε)
+      ≤ᵐ[arrayMeasure N] (arrayMeasure N)[(fun U =>
+        ProjLedger.Zproj p m ε i j (t+1) U -
+        ProjLedger.Zproj p m ε i j t U + Jcorr p m ε i j U t) | enlFilt p m t] :=
+  ProjLedger.proj_oneStep_Vdrift hp₀ hp₁ hm hij hε t
+
+theorem occupation_martingale (N m : ℕ) (p ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hε : 0 < ε) (i j : Fin N) :
+    ProbabilityTheory.Martingale (fun t (U : Array N) => ProjLedger.Qpl p m ε i j t U)
+      (enlFilt p m) (arrayMeasure N) :=
+  ProjLedger.martingale_Qpl hp₀ hp₁ m hε
+
+theorem occupation_martingale_moments (N m : ℕ) (p ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (hε : 0 < ε) (i j : Fin N) :
+    ∃ C : ℝ, 0 < C ∧ ∀ t : ℕ,
+      Integrable (fun U => (ProjLedger.Qpl p m ε i j (t+1) U -
+        ProjLedger.Qpl p m ε i j t U)^2) (arrayMeasure N) ∧
+      ∫ U, (ProjLedger.Qpl p m ε i j (t+1) U -
+        ProjLedger.Qpl p m ε i j t U)^2 ∂(arrayMeasure N)
+        ≤ C * Real.log ((t : ℝ)+2)^4 := by
+  obtain ⟨C,hC,h⟩ := ProjectedBound.exists_optional_moment
+    (N := N) hp₀ hp₁ hm (i := i) (j := j) hε
+  have he (t : ℕ) (U : Array N) :
+      ProjLedger.Qpl p m ε i j (t+1) U - ProjLedger.Qpl p m ε i j t U =
+        ProjLedger.projInc p m ε i j t U := by
+    simp only [ProjLedger.Qpl, Finset.sum_range_succ]
+    ring
+  exact ⟨C,hC,fun t => by simpa only [he] using h t⟩
+
+theorem occupation_martingale_limit (N m : ℕ) (p ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (hε : 0 < ε) (i j : Fin N) :
+    ∀ᵐ U ∂arrayMeasure N,
+      Tendsto (fun t : ℕ => ProjLedger.Qpl p m ε i j t U / (t : ℝ)) atTop (nhds 0) := by
+  obtain ⟨C,hC,h⟩ := ProjectedBound.exists_optional_moment
+    (N := N) hp₀ hp₁ hm (i := i) (j := j) hε
+  exact SwarmProjRes.Qpl_div_tendsto_zero hp₀ hp₁ m i j hε
+    (fun t => (h t).1) (fun t => (h t).2)
+
+-- General error coefficient in the potential estimate, obtained by scaling
+-- the existing logarithmic bound rather than changing the comparison walk.
+private theorem occupation_log_absorb {C c B D δ : ℝ}
+    (hC : 0 ≤ C) (hc : 0 ≤ c) (hB : 0 < B) (hD : 0 < D) (hδ : 0 < δ) :
+    ∀ᶠ T : ℕ in atTop,
+      C + (3 + c * Real.log ((T : ℝ)+2))^2 / B +
+        (3 + c * Real.log ((T : ℝ)+2)) / D ≤ δ * (T : ℝ) := by
+  let k : ℝ := 64 * δ
+  have hk : 0 < k := by dsimp [k]; positivity
+  have h := ProjVbound.eventually_absorb (C := C/k) (c := c)
+    (B := B*k) (D := D*k) (div_nonneg hC hk.le) hc
+      (mul_pos hB hk) (mul_pos hD hk)
+  filter_upwards [h] with T hT
+  have hh := mul_le_mul_of_nonneg_left hT hk.le
+  have he (x : ℝ) : k * (C/k + x^2/(B*k) + x/(D*k)) =
+      C + x^2/B + x/D := by field_simp; ring
+  rw [he] at hh
+  dsimp only [k] at hh
+  linarith
+
+-- The absolute correction sum in the manuscript, with its exact endpoints.
+theorem occupation_correction_sum (p : ℝ) (m : ℕ) (ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hε : 0 < ε) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (N : ℕ) (U : Array N) (i j : Fin N) (s t : ℕ), s ≤ t →
+      (∑ u ∈ Finset.Ico s t, |Jcorr p m ε i j U u|)
+        ≤ C * ∑ x ∈ Finset.Ico (runMax p m U j s).toNat (runMax p m U i t).toNat,
+            previous_h p m U j x ^ 2 := by
+  classical
+  let C := 50 / (ε * (1-aRec p m)^2)
+  have ha := aRec_lt_one hp₀ hp₁ m
+  have hC : 0 < C := by dsimp [C]; positivity
+  refine ⟨C,hC,?_⟩
+  intro N U i j s t hst
+  let r (n : ℕ) := (runMax p m U j n).toNat
+  let X (n : ℕ) := (trajectory p m U n).pos i
+  let W := (runMax p m U i t).toNat
+  let g (x : ℕ) := previous_h p m U j x ^ 2
+  let S := (Finset.Ico s t).filter (fun n => r (n+1)=r n+1 ∧ runMax p m U j n < X (n+1))
+  have hmono : Monotone r := fun a b hab => runMax_toNat_mono hab
+  have hsup : S.image r ⊆ Finset.Ico (r s) W := by
+    intro x hx
+    obtain ⟨n,hn,rfl⟩ := Finset.mem_image.mp hx
+    obtain ⟨hnt,hadv,hx⟩ := Finset.mem_filter.mp hn
+    obtain ⟨hs,ht⟩ := Finset.mem_Ico.mp hnt
+    refine Finset.mem_Ico.mpr ⟨hmono hs,?_⟩
+    have hn : 0 ≤ runMax p m U j n := zero_le_runMax p m U j n
+    have hW : X (n+1) ≤ (W : ℤ) := by
+      have h := runMax_toNat_mono (p := p) (m := m) (U := U) (j := i)
+        (show n+1 ≤ t by omega)
+      have h' := Int.ofNat_le.mpr h
+      rw [Int.toNat_of_nonneg (zero_le_runMax p m U i (n+1))] at h'
+      exact (le_runMax p m U i (n+1)).trans h'
+    have hh : (r n : ℤ) < (W : ℤ) := by
+      change ((runMax p m U j n).toNat : ℤ) < _
+      rw [Int.toNat_of_nonneg hn]
+      exact hx.trans_le hW
+    exact_mod_cast hh
+  have hinj : ∀ a ∈ S, ∀ b ∈ S, r a = r b → a = b := by
+    intro a ha b hb he
+    by_contra hne
+    rcases lt_or_gt_of_ne hne with hab | hba
+    · have h := hmono (show a+1 ≤ b by omega)
+      have h' := (Finset.mem_filter.mp ha).2.1
+      omega
+    · have h := hmono (show b+1 ≤ a by omega)
+      have h' := (Finset.mem_filter.mp hb).2.1
+      omega
+  have hJ : (∑ u ∈ Finset.Ico s t, |Jcorr p m ε i j U u|) ≤ C * ∑ x ∈ Finset.Ico (r s) W, g x := by
+    calc
+      _ ≤ ∑ u ∈ Finset.Ico s t, C * g (r u) *
+          (if r (u+1)=r u+1 ∧ runMax p m U j u < X (u+1) then 1 else 0) :=
+        Finset.sum_le_sum (fun u _ => correction_at_advance N m p ε hp₀ hp₁ hε U i j u)
+      _ = C * ∑ u ∈ S, g (r u) := by
+        rw [Finset.mul_sum]
+        dsimp only [S]
+        rw [Finset.sum_filter]
+        apply Finset.sum_congr rfl
+        intro u hu
+        split <;> simp_all
+      _ = C * ∑ x ∈ S.image r, g x := by rw [Finset.sum_image hinj]
+      _ ≤ _ := mul_le_mul_of_nonneg_left
+        (Finset.sum_le_sum_of_subset_of_nonneg hsup (fun x _ _ => sq_nonneg _)) hC.le
+  exact hJ
+
+open ProjVbound in
+private theorem occupation_Z_budget {p : ℝ} (hp1 : (1 : ℝ) / 2 < p) (hp2 : p < 1) {m : ℕ} (hm : 2 ≤ m)
+    {eps δ : ℝ} (hε : 0 < eps) (hδ : 0 < δ) (i j : Fin N) :
+    ∀ᵐ U ∂(arrayMeasure N), ∃ N₀ : ℕ, ∀ T ≥ N₀,
+      Swarming.Enl.Zproj p m eps i j U T
+        ≤ vCoef p m * ((runMax p m U i T : ℤ) : ℝ) + δ * (T : ℝ) := by
+  obtain ⟨c, hcpos, hU2⟩ := ZBudget.exists_log_bound_array (N := N) hp1 hp2 hm (j := j)
+  have hD : (0 : ℝ) < 1 - aRec p m := one_sub_aRec_pos hp1 hp2 m
+  have hB : 0 < eps * (1 - aRec p m) ^ 2 := by positivity
+  filter_upwards [projH_pos_le_linear (p := p) hp1 hp2 hm i j, hU2] with U hproj hlog
+  obtain ⟨R₀, hR₀⟩ := hproj
+  set C : ℝ := ∑ x ∈ Finset.range R₀, rowProfile p m U j x with hCdef
+  have hC : 0 ≤ C :=
+    Finset.sum_nonneg fun x _ => le_trans zero_le_one (SwarmMarks.one_le_hof hp1.le hp2 _ x)
+  obtain ⟨T₁, hT₁⟩ := Filter.eventually_atTop.mp
+    (occupation_log_absorb (C := C) (c := c) (B := eps * (1 - aRec p m) ^ 2) (D := 1 - aRec p m)
+      hC hcpos.le hB hD hδ)
+  obtain ⟨T₂, hT₂⟩ := Filter.eventually_atTop.mp
+    (ZBudget.bRec_eventually_le (m := m) hp1 hp2 hcpos.le j U hlog)
+  refine ⟨max T₁ T₂, fun T hT => ?_⟩
+  have hTT₁ : T₁ ≤ T := le_trans (le_max_left _ _) hT
+  have hTT₂ : T₂ ≤ T := le_trans (le_max_right _ _) hT
+  set X : ℤ := (trajectory p m U T).pos i with hX
+  set M : ℤ := runMax p m U i T with hM
+  set b : ℝ := bRec p m T j U with hbdef
+  have hb0 : 0 ≤ b := by
+    have h3 := three_le_bRec hp1 hp2 m T j U
+    rw [hbdef]; linarith
+  have hcorr : - SwarmOcc.Fcorr (aRec p m) eps b ((X : ℤ) - runMax p m U j T)
+      ≤ b ^ 2 / (eps * (1 - aRec p m) ^ 2) := by
+    have h := SwarmOcc.Fcorr_abs_le (zero_le_aRec hp1 hp2 m) (aRec_lt_one hp1 hp2 m) hb0 hε
+      ((X : ℤ) - runMax p m U j T)
+    linarith [neg_le_of_abs_le h]
+  have hZeq : Swarming.Enl.Zproj p m eps i j U T
+      = projH p m j T U X - SwarmOcc.Fcorr (aRec p m) eps b ((X : ℤ) - runMax p m U j T) := by
+    simp only [Swarming.Enl.Zproj, hX, hbdef]
+  have hH := hR₀ T
+  rw [← hX, ← hbdef] at hH
+  have hbcap : b ≤ 3 + c * Real.log ((T : ℝ) + 2) := hT₂ T hTT₂
+  have hlog0 : (0 : ℝ) ≤ Real.log ((T : ℝ) + 2) := by
+    apply Real.log_nonneg
+    have h0 : (0 : ℝ) ≤ (T : ℝ) := Nat.cast_nonneg T
+    linarith
+  have hs0 : (0 : ℝ) ≤ 3 + c * Real.log ((T : ℝ) + 2) := by
+    have : (0 : ℝ) ≤ c * Real.log ((T : ℝ) + 2) := mul_nonneg hcpos.le hlog0
+    linarith
+  have hbsq : b ^ 2 / (eps * (1 - aRec p m) ^ 2)
+      ≤ (3 + c * Real.log ((T : ℝ) + 2)) ^ 2 / (eps * (1 - aRec p m) ^ 2) := by
+    apply div_le_div_of_nonneg_right _ hB.le
+    nlinarith
+  have hlin : b / (1 - aRec p m) ≤ (3 + c * Real.log ((T : ℝ) + 2)) / (1 - aRec p m) := by
+    apply div_le_div_of_nonneg_right hbcap hD.le
+  have habs := hT₁ T hTT₁
+  have hXle : (X : ℝ) ≤ (M : ℝ) := by
+    have h := Swarming.Trajectory.le_runMax p m U i T
+    rw [hX, hM]
+    exact_mod_cast h
+  have hM0 : (0 : ℝ) ≤ (M : ℝ) := by
+    have h : (0 : ℤ) ≤ M := by rw [hM]; exact zero_le_runMax p m U i T
+    exact_mod_cast h
+  have hmaxle : max 0 (X : ℝ) ≤ (M : ℝ) := by
+    have h0M : max 0 (M : ℝ) = (M : ℝ) := max_eq_right hM0
+    rw [← h0M]
+    exact max_le_max le_rfl hXle
+  have hcoef : vCoef p m * max 0 (X : ℝ) ≤ vCoef p m * (M : ℝ) :=
+    mul_le_mul_of_nonneg_left hmaxle (vCoef_nonneg hp1 hp2 m)
+  rw [hZeq]
+  linarith
+
+-- The uniform-in-N coefficient in the full occupation estimate.
+open ProjVbound in
+theorem occupation_uniform_bound (p : ℝ) (m : ℕ) (ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (hε : 0 < ε) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (N : ℕ) (i j : Fin N), i ≠ j →
+      ∀ᵐ U ∂arrayMeasure N, ∃ n₀ : ℕ, ∀ n ≥ n₀,
+        (∑ u ∈ Finset.range n, SwarmOcc.occInd
+          (fun s => (trajectory p m U s).pos i) (fun s => runMax p m U j s) u) ≤
+            C * (runMax p m U i n : ℝ) + ε * (n : ℝ) := by
+  let δ := ε/4
+  have hδ : 0 < δ := by dsimp [δ]; positivity
+  obtain ⟨B,hB,hocc⟩ := occupation_comparison p m δ hp₀ hp₁ hm hδ
+  let K := |SwarmSpatialSq.Ksq p ((1-p)^(m-1))|+1
+  have hK : 0 < K := by dsimp [K]; positivity
+  refine ⟨vCoef p m + B*(K+1), by
+    have hv := vCoef_nonneg hp₀ hp₁ m
+    positivity, ?_⟩
+  intro N i j hij
+  have hQ := occupation_martingale_limit N m p δ hp₀ hp₁ hm hδ i j
+  have hZ := occupation_Z_budget (N := N) hp₀ hp₁ hm hδ hδ i j
+  have heq : ∀ᵐ U ∂arrayMeasure N, ∀ n : ℕ,
+      ProjLedger.Zproj p m δ i j n U = Swarming.Enl.Zproj p m δ i j U n :=
+    ae_all_iff.mpr fun n =>
+      (ProjLedgerBridge.Zproj_eq_optional_projection hp₀ hp₁ (m := m) n i j hδ).symm
+  filter_upwards [hocc N i j hij, hQ, hZ, heq,
+    SwarmSpatialSq.tendsto_hof_sq_average_array (N := N) hp₀ hp₁ hm,
+    JBudgetActual.ae_runMax_eventually_ge_all (N := N) hp₀.le m] with U hU hq hz he hs hlev
+  obtain ⟨nZ,hnZ⟩ := hz
+  obtain ⟨nQ,hnQ⟩ := SwarmProjRes.tendsto_zero_div_eventually_lower hδ hq
+  have hKlt : SwarmSpatialSq.Ksq p ((1-p)^(m-1)) < K :=
+    lt_of_le_of_lt (le_abs_self _) (lt_add_one _)
+  have havg : ∀ᶠ r : ℕ in atTop,
+      (r : ℝ)⁻¹ * ∑ x ∈ Finset.range r,
+        (SwarmMarks.hof p (SwarmLogRatio.siteMarks p m U j) x)^2 < K := by
+    simpa only [SwarmLogRatio.siteMarksN] using (tendsto_order.1 (hs j)).2 K hKlt
+  obtain ⟨R,hR⟩ := eventually_atTop.mp havg
+  obtain ⟨nR,hnR⟩ := hlev i (max 1 R)
+  let Z₀ := ProjLedger.Zproj p m δ i j 0 U
+  let n₀ := max (max nZ nQ) (max nR ⌈|Z₀|/δ⌉₊)
+  refine ⟨n₀,?_⟩
+  intro n hn
+  let r := (runMax p m U i n).toNat
+  have hnz : nZ ≤ n := by dsimp [n₀] at hn; omega
+  have hnq : nQ ≤ n := by dsimp [n₀] at hn; omega
+  have hnr : nR ≤ n := by dsimp [n₀] at hn; omega
+  have hr : max 1 R ≤ r := hnR n hnr
+  have hrpos : (0 : ℝ) < r := by exact_mod_cast (show 0 < r by omega)
+  have hmass := hR r (le_trans (le_max_right _ _) hr)
+  rw [inv_mul_eq_div] at hmass
+  have hsumb := (div_lt_iff₀ hrpos).mp hmass
+  have hsumprev : (∑ x ∈ Finset.range r, previous_h p m U j x ^ 2) ≤
+      1 + ∑ x ∈ Finset.range r, (SwarmMarks.hof p (SwarmLogRatio.siteMarks p m U j) x)^2 := by
+    cases r with
+    | zero => simp
+    | succ k =>
+      rw [Finset.sum_range_succ']
+      simp only [previous_h, Nat.succ_ne_zero, if_false, Nat.add_sub_cancel,
+        if_true, pow_two, mul_one, one_mul]
+      rw [Finset.sum_range_succ]
+      nlinarith [sq_nonneg (SwarmMarks.hof p (SwarmLogRatio.siteMarks p m U j) k)]
+  have hr1 : (1 : ℝ) ≤ r := by exact_mod_cast (show 1 ≤ r by omega)
+  have hprev : (∑ x ∈ Finset.range r, previous_h p m U j x ^ 2) ≤ (K+1)*(r : ℝ) := by
+    linarith
+  have hrcast : (r : ℝ) = (runMax p m U i n : ℝ) := by
+    exact_mod_cast (Int.toNat_of_nonneg (zero_le_runMax p m U i n))
+  have hZ₀ : -Z₀ ≤ δ*(n : ℝ) := by
+    have hnceil : ⌈|Z₀|/δ⌉₊ ≤ n := by dsimp [n₀] at hn; omega
+    have hceil := (Nat.le_ceil (|Z₀|/δ)).trans
+      (show (↑⌈|Z₀|/δ⌉₊ : ℝ) ≤ (n : ℝ) by exact_mod_cast hnceil)
+    have habs := (div_le_iff₀ hδ).mp hceil
+    linarith [neg_le_abs Z₀]
+  have hZbound := hnZ n hnz
+  rw [← he n] at hZbound
+  have hQbound := hnQ n hnq
+  have hQzero : ProjLedger.Qpl p m δ i j 0 U = 0 := by simp [ProjLedger.Qpl]
+  have hmain := hU 0 n (Nat.zero_le n)
+  have hrzero : (runMax p m U j 0).toNat = 0 := by
+    simp [runMax, trajectory]
+  rw [hrzero, Finset.Ico_zero_eq_range, Finset.Ico_zero_eq_range, hQzero,
+    sub_zero, Nat.cast_zero, sub_zero] at hmain
+  have hsp := mul_le_mul_of_nonneg_left hprev hB.le
+  rw [hrcast] at hsp
+  change -ProjLedger.Zproj p m δ i j 0 U ≤ _ at hZ₀
+  dsimp only [δ] at hmain hZbound hQbound hZ₀
+  linarith
+
 end OccupationComparison
 
 
@@ -4175,10 +4499,11 @@ theorem crossing_conditional (N m : ℕ) (p : ℝ)
   have hpos (n : ℕ) : Measurable (fun V : Array N =>
       (trajectory p m V (S V+n)).pos i) := by
     change Measurable (fun V : Array N => posPath p m V (S V+n) i)
-    exact measurable_nat_index S hSmeas
-      (fun s V => posPath p m V (s+n) i)
-      (fun s => ((measurable_pi_apply i).comp (measurable_pi_apply (s+n))).comp
-        (measurable_posPath p m N))
+    apply measurable_nat_index S hSmeas
+      (fun s V => (trajectory p m V (s+n)).pos i)
+    intro s
+    exact (enl_pos_measurable p m (s+n) le_rfl i).mono
+      ((enlFilt (N := N) p m).le (s+n)) le_rfl
   have hB : MeasurableSet B := by
     have he : B = ⋃ n : ℕ,
         {V : Array N | (trajectory p m V (S V+n)).pos i = (b0 : ℤ)} ∩
@@ -4248,7 +4573,10 @@ theorem crossing_conditional (N m : ℕ) (p : ℝ)
           {U : Array N | (S U : WithTop ℕ) = (s : WithTop ℕ)}) :=
       (((hR.indicator hAs) ht).inter (hS.measurableSet_eq_of_countable s))
     have htest' := (hS.measurableSet_inter_eq_iff _ s).mpr htest
-    simpa only [← hs s] using htest'
+    have heq := congrArg (fun T : Set (Array N) =>
+      ((A ∩ E s).indicator (fun V : Array N => R (revealedWF p m j s V) b0 b1) ⁻¹' t) ∩ T) (hs s)
+    rw [heq]
+    exact htest'
   have horder := condExp_le_of_tests hS.measurableSpace_le μ f g hfi hgi (by
     intro H hH
     have hHA : MeasurableSet[hS.measurableSpace] (H ∩ A) := hH.inter hA
@@ -4491,3 +4819,13 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.crossing_conditional
 
 #print axioms ManuscriptStatements.stopped_martingale_conditional
+
+#print axioms ManuscriptStatements.occupation_projected_weights
+#print axioms ManuscriptStatements.occupation_projected_potential
+#print axioms ManuscriptStatements.occupation_correction_bounds
+#print axioms ManuscriptStatements.occupation_conditional_drift
+#print axioms ManuscriptStatements.occupation_martingale
+#print axioms ManuscriptStatements.occupation_martingale_moments
+#print axioms ManuscriptStatements.occupation_martingale_limit
+#print axioms ManuscriptStatements.occupation_correction_sum
+#print axioms ManuscriptStatements.occupation_uniform_bound

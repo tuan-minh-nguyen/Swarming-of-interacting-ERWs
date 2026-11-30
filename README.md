@@ -83,7 +83,7 @@ are permitted.
 - Manuscript-statement audit: **58 of 58 declarations verified** at
   [`de67429`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/de67429e254d5858d680e4f75f25237b098408a7)
   ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46366507902)).
-  The expanded 62-declaration audit awaits verification.
+  The expanded 71-declaration audit awaits verification.
 
 The [statement-by-statement review](docs/STATEMENT-REVIEW.md) records the
 correspondence with the manuscript and the remaining checks.
@@ -113,7 +113,7 @@ Verify the [manuscript statements](audit/ManuscriptStatements.lean):
 
 ```bash
 lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
-python3 scripts/check_axioms.py manuscript-statements.log --expect 62
+python3 scripts/check_axioms.py manuscript-statements.log --expect 71
 ```
 
 ## Contributors

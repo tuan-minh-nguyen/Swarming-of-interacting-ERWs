@@ -75,7 +75,7 @@ manuscript proofs.
 | `ball` | `ballistic` | Verified full liminf–limsup inequality with the constant chosen before N |
 | `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_uniform_exponential_moments`, `spatial_uniform_real_exponential_moments`, `hstar_series_convergence` | Verified uniform nonnegative integral bounds, ordinary expectations and explicit backward series convergence |
 | `max-spatial-sums` | `spatial_sums` | Verified |
-| `occupation-comparison` | `occupation_comparison` | Verified with exact summation limits and projected potential |
+| `occupation-comparison` | `occupation_comparison`, `occupation_projected_weights`, `occupation_projected_potential`, `occupation_correction_bounds`, `occupation_correction_sum`, `occupation_conditional_drift`, `occupation_martingale`, `occupation_martingale_moments`, `occupation_martingale_limit`, `occupation_uniform_bound` | Verified comparison inequality; expanded clause-by-clause audit submitted for verification |
 | `group` | `separated_group_gap`, `group_potential_comparison`, `separated_group_enlarged_drift` | Verified, including the revealed-uniform filtration |
 | `diameter` | `sublinear_diameter` | Verified |
 | `tight` | `cubic_block` | Verified |
@@ -98,6 +98,7 @@ manuscript proofs.
   stopped sigma algebra and the integral testing characterization. The other
   stopped conditional formulations still require this correspondence check;
   no conditioning on exact real-valued histories is used.
+- The batch includes the projected weight and potential formulas, correction bounds, absolute correction sum, conditional drift, martingale property, logarithmic second moments, strong law, and uniform occupation bound for arbitrary positive error coefficient. These additional declarations await CI verification.
 - The projected potential in the manuscript's occupation comparison agrees
   with `Swarming.Enl.ProjLedger.projH`, which is defined by conditional
   expectation for each fixed spatial argument. The verified spatial correction
