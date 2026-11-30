@@ -78,10 +78,10 @@ are permitted.
 
 - Theorems 1.1 and 1.2: verified ([verification report](docs/VERIFICATION-94cc7117.md)).
 - Diameter audit: 1,322 declarations verified.
-- Manuscript-statement audit: **56 of 56 declarations verified** at
-  [`9a656ec`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/9a656ec02c581f6f828d011bf7684e6b7a6ab8bf)
-  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365671713)).
-  The expanded 60-declaration audit awaits verification.
+- Manuscript-statement audit: **58 of 58 declarations verified** at
+  [`de67429`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/de67429e254d5858d680e4f75f25237b098408a7)
+  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46366507902)).
+  The expanded 61-declaration audit awaits verification.
 
 The [statement-by-statement review](docs/STATEMENT-REVIEW.md) records the
 correspondence with the manuscript and the remaining checks.
@@ -111,7 +111,7 @@ Verify the [manuscript statements](audit/ManuscriptStatements.lean):
 
 ```bash
 lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
-python3 scripts/check_axioms.py manuscript-statements.log --expect 60
+python3 scripts/check_axioms.py manuscript-statements.log --expect 61
 ```
 
 ## Contributors

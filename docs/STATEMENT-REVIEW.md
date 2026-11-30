@@ -59,9 +59,9 @@ manuscript's LaTeX references and the declarations in
 [`audit/ManuscriptStatements.lean`](../audit/ManuscriptStatements.lean),
 unless a different module is indicated.
 
-At [`9a656ec`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/9a656ec02c581f6f828d011bf7684e6b7a6ab8bf),
-[CI run 46365671713](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365671713)
-passed both workflow jobs, including all 56 manuscript declarations and
+At [`de67429`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/de67429e254d5858d680e4f75f25237b098408a7),
+[CI run 46366507902](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46366507902)
+passed both workflow jobs, including all 58 manuscript declarations and
 the 1,322-declaration diameter audit. All reported axiom dependencies were permitted.
 The following table records statement coverage, not a count of completed
 manuscript proofs.
@@ -70,10 +70,10 @@ manuscript proofs.
 | --- | --- | --- |
 | `main` | `common_speed`, `M4Blk.main_claim` | Verified |
 | `maxdistance` | `Swarming.swarm_diameter` | Verified in the principal theorem certificate |
-| `crossing` | `crossing_stopped`, `crossing_at_time` | Verified integrated inequality on measurable stopped events |
+| `crossing` | `crossing_stopped`, `crossing_at_time`, `crossing_conditional` | Verified integrated inequality; explicit conditional probability and stopped measurability on the starting event await verification |
 | `transience` | `transience` | Verified convergence and uniform sublinear backward displacement |
 | `ball` | `ballistic` | Verified full liminf–limsup inequality with the constant chosen before N |
-| `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_uniform_exponential_moments`, `spatial_uniform_real_exponential_moments`, `hstar_series_convergence` | Uniform nonnegative integral bounds verified; ordinary expectations and explicit series convergence await verification |
+| `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_uniform_exponential_moments`, `spatial_uniform_real_exponential_moments`, `hstar_series_convergence` | Verified uniform nonnegative integral bounds, ordinary expectations and explicit backward series convergence |
 | `max-spatial-sums` | `spatial_sums` | Verified |
 | `occupation-comparison` | `occupation_comparison` | Verified with exact summation limits and projected potential |
 | `group` | `separated_group_gap`, `group_potential_comparison`, `separated_group_enlarged_drift` | Verified, including the revealed-uniform filtration |
@@ -104,8 +104,7 @@ manuscript proofs.
 - The spatial estimates use nonnegative integrals. The backward truncation
   formula and boundedness of the increasing truncations are verified.
   The joint uniform-in-N quantifier order is verified in
-  `spatial_uniform_exponential_moments`. The new ordinary real expectation
-  bounds and explicit backward series convergence await verification.
+  `spatial_uniform_exponential_moments`. Ordinary real expectation bounds and explicit backward series convergence are also verified.
 - Record durations are represented by extended natural numbers and converted
   to natural numbers in the finite sums. Their interpretation uses the
   almost-sure finiteness of record times. The verified second-moment bound is

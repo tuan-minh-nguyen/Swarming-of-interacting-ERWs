@@ -4125,6 +4125,147 @@ theorem max_trial_conditional (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
   filter_upwards [hc] with U hU hUG
   simpa only [f, Set.indicator_of_mem hUG] using hU
 
+open Swarming Swarming.Trajectory Swarming.StepCross SwarmSpeed
+  SwarmSpeed.Frozen SwarmDischarge SwarmStop SwarmBad in
+-- The crossing bound as a conditional probability at the stopping time.
+-- The raw potential is measurable there on the specified starting event.
+theorem crossing_conditional (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (i j : Fin N) (hij : i ≠ j)
+    (b0 b1 : ℕ) (hb : b0 < b1) (S : Array N → ℕ)
+    (hS : IsStoppingTime (enlFilt (N := N) p m)
+      (fun U => (S U : WithTop ℕ))) (A : Set (Array N))
+    (hA : MeasurableSet[hS.measurableSpace] A)
+    (hsub : ∀ U ∈ A, badPos p m U i j (b1 : ℤ) (S U)) :
+    ∀ᵐ U ∂arrayMeasure N, U ∈ A →
+      (arrayMeasure N)[{V : Array N |
+        ∃ n : ℕ, (trajectory p m V (S V+n)).pos i = (b0 : ℤ) ∧
+          ∀ k < n, (trajectory p m V (S V+k)).pos i ≠ (b1 : ℤ)+1}.indicator
+          (fun _ => (1 : ℝ)) | hS.measurableSpace] U ≤
+        R (windowWeight p m j U) b0 b1 := by
+  classical
+  let μ := arrayMeasure N
+  let E (s : ℕ) := {U : Array N | S U = s}
+  let B : Set (Array N) := {V | ∃ n : ℕ,
+    (trajectory p m V (S V+n)).pos i = (b0 : ℤ) ∧
+    ∀ k < n, (trajectory p m V (S V+k)).pos i ≠ (b1 : ℤ)+1}
+  let F (U : Array N) := R (windowWeight p m j U) b0 b1
+  have hs (s : ℕ) : E s = {U : Array N |
+      (S U : WithTop ℕ) = (s : WithTop ℕ)} := by
+    ext U
+    exact ⟨fun h => congrArg (fun k : ℕ => (k : WithTop ℕ)) h,
+      WithTop.coe_injective⟩
+  have hs₀ (s : ℕ) : MeasurableSet[enlFilt p m s] (E s) := by
+    rw [hs s]
+    exact hS.measurableSet_eq_of_countable s
+  have hs₁ (s : ℕ) : MeasurableSet[hS.measurableSpace] (E s) := by
+    rw [hs s]
+    exact hS.measurableSet_eq_of_countable' s
+  have hSmeas : Measurable S := by
+    intro t ht
+    have he : S ⁻¹' t = ⋃ s ∈ t, E s := by
+      ext U
+      simp [E]
+    rw [he]
+    exact MeasurableSet.iUnion fun s => MeasurableSet.iUnion fun _ =>
+      (enlFilt (N := N) p m).le s _ (hs₀ s)
+  have hpos (n : ℕ) : Measurable (fun V : Array N =>
+      (trajectory p m V (S V+n)).pos i) := by
+    let f : Array N × ℕ → ℤ := fun q => (trajectory p m q.1 (q.2+n)).pos i
+    have hf : Measurable f := measurable_from_prod_countable_left fun s =>
+      ((measurable_pi_apply i).comp (measurable_pi_apply (s+n))).comp
+        (measurable_posPath p m N)
+    exact hf.comp (measurable_id.prodMk hSmeas)
+  have hB : MeasurableSet B := by
+    have he : B = ⋃ n : ℕ,
+        {V : Array N | (trajectory p m V (S V+n)).pos i = (b0 : ℤ)} ∩
+        ⋂ k : ℕ, ⋂ (_ : k < n),
+          {V : Array N | (trajectory p m V (S V+k)).pos i ≠ (b1 : ℤ)+1} := by
+      ext V
+      simp [B]
+    rw [he]
+    exact MeasurableSet.iUnion fun n =>
+      (measurableSet_eq_fun (hpos n) measurable_const).inter
+        (MeasurableSet.iInter fun k => MeasurableSet.iInter fun _ =>
+          (measurableSet_eq_fun (hpos k) measurable_const).compl)
+  have hA₀ : MeasurableSet A := hS.measurableSpace_le _ hA
+  have hFi : Integrable F μ := by
+    refine Integrable.of_bound (measurable_windowPotential p m j b0 b1).aestronglyMeasurable 1 ?_
+    filter_upwards with U
+    change ‖R (windowWeight p m j U) b0 b1‖ ≤ 1
+    rw [Real.norm_eq_abs, abs_of_nonneg (windowPotential_bounds hp₀.le hp₁ j b0 b1 U).1]
+    exact (windowPotential_bounds hp₀.le hp₁ j b0 b1 U).2
+  let f := A.indicator (B.indicator (fun _ : Array N => (1 : ℝ)))
+  let g := A.indicator F
+  have hfi : Integrable f μ := ((integrable_const (1 : ℝ)).indicator hB).indicator hA₀
+  have hgi : Integrable g μ := hFi.indicator hA₀
+  have hgm : Measurable[hS.measurableSpace] g := by
+    intro t ht
+    have he : g ⁻¹' t = ⋃ s : ℕ,
+        (A.indicator (fun V : Array N => R (revealedWF p m j s V) b0 b1) ⁻¹' t) ∩ E s := by
+      ext U
+      constructor
+      · intro hU
+        apply Set.mem_iUnion.mpr
+        refine ⟨S U,?_,rfl⟩
+        by_cases hUA : U ∈ A
+        · simpa only [g, Set.mem_preimage, Set.indicator_of_mem hUA,
+            F, windowPotential_eq_revealed_nat hp₀.le m (S U) b0 b1 (hsub U hUA)] using hU
+        · simpa only [g, Set.mem_preimage, Set.indicator_of_notMem hUA] using hU
+      · intro hU
+        obtain ⟨s,hsU,heU⟩ := Set.mem_iUnion.mp hU
+        change S U = s at heU
+        subst s
+        by_cases hUA : U ∈ A
+        · simpa only [g, Set.mem_preimage, Set.indicator_of_mem hUA, F,
+            windowPotential_eq_revealed_nat hp₀.le m (S U) b0 b1 (hsub U hUA)] using hsU
+        · simpa only [g, Set.mem_preimage, Set.indicator_of_notMem hUA] using hsU
+    rw [he]
+    apply MeasurableSet.iUnion
+    intro s
+    have hAs : MeasurableSet[enlFilt p m s] (A ∩ E s) := by
+      rw [hs s]
+      exact (hS.measurableSet_inter_eq_iff A s).mp
+        (hA.inter (hS.measurableSet_eq_of_countable' s))
+    have hR : Measurable[enlFilt p m s]
+        (fun V : Array N => R (revealedWF p m j s V) b0 b1) :=
+      measurable_R_diag (fun x => measurable_revealedWeight_enlFilt p m s j (x : ℤ)) b0 b1
+    have hEq :
+        (A.indicator (fun V : Array N => R (revealedWF p m j s V) b0 b1) ⁻¹' t) ∩ E s =
+        ((A ∩ E s).indicator (fun V : Array N => R (revealedWF p m j s V) b0 b1) ⁻¹' t) ∩ E s := by
+      ext U
+      simp only [Set.mem_inter_iff, Set.mem_preimage]
+      constructor <;> rintro ⟨hU,hsU⟩ <;> refine ⟨?_,hsU⟩ <;>
+        by_cases hUA : U ∈ A <;>
+        simp_all only [Set.indicator_of_mem, Set.indicator_of_notMem, Set.mem_inter_iff,
+          true_and, false_and, not_false_eq_true]
+    rw [hEq, hs s]
+    exact (hS.measurableSet_inter_eq_iff _ s).mpr
+      (((hR.indicator hAs) ht).inter (hS.measurableSet_eq_of_countable s))
+  have horder := condExp_le_of_tests hS.measurableSpace_le μ f g hfi hgi (by
+    intro H hH
+    have hHA : MeasurableSet[hS.measurableSpace] (H ∩ A) := hH.inter hA
+    have ht (s : ℕ) : MeasurableSet[enlFilt p m s] ((H ∩ A) ∩ E s) := by
+      rw [hs s]
+      exact (hS.measurableSet_inter_eq_iff (H ∩ A) s).mp
+        (hHA.inter (hS.measurableSet_eq_of_countable' s))
+    have hb' := crossing_stopped N m p hp₀ hp₁ i j hij b0 b1 hb S
+      (H ∩ A) ht (fun U hU => hsub U hU.2)
+    change μ.real (B ∩ (H ∩ A)) ≤ ∫ U in H ∩ A, F U ∂μ at hb'
+    change (∫ U in H, A.indicator (B.indicator (fun _ => (1 : ℝ))) U ∂μ) ≤
+      ∫ U in H, A.indicator F U ∂μ
+    rw [setIntegral_indicator hA₀, setIntegral_indicator hB,
+      setIntegral_one_eq_measureReal, setIntegral_indicator hA₀]
+    simpa only [Set.inter_comm B (H ∩ A)] using hb')
+  rw [condExp_of_stronglyMeasurable hS.measurableSpace_le hgm.stronglyMeasurable hgi] at horder
+  have hi := condExp_indicator (μ := μ) (m := hS.measurableSpace)
+    ((integrable_const (1 : ℝ)).indicator hB) hA
+  filter_upwards [horder,hi] with U hU hIU hUA
+  change μ[f | hS.measurableSpace] U ≤ g U at hU
+  change μ[f | hS.measurableSpace] U =
+    A.indicator (μ[B.indicator (fun _ => (1 : ℝ)) | hS.measurableSpace]) U at hIU
+  rw [hIU, Set.indicator_of_mem hUA] at hU
+  simpa only [g, Set.indicator_of_mem hUA] using hU
+
 end StoppedConditionalProbability
 
 end ManuscriptStatements
@@ -4224,3 +4365,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.record_trial_conditional
 
 #print axioms ManuscriptStatements.max_trial_conditional
+
+#print axioms ManuscriptStatements.crossing_conditional
