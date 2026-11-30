@@ -3231,6 +3231,148 @@ theorem record_reward_average (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
 
 end GeneralRecordAverage
 
+
+section IteratedRegeneration
+
+open ProbabilityTheory
+
+variable {Ω S : Type*} [MeasurableSpace Ω] [MeasurableSpace S]
+variable {μ : Measure Ω} [IsProbabilityMeasure μ]
+
+-- The contents of each successive block are read from the translated future.
+def successiveBlock (F : Ω → S) (R : Ω → Ω) : ℕ → Ω → S
+  | 0 => F
+  | n+1 => fun U => successiveBlock F R n (R U)
+
+private theorem measurable_successiveBlock (F : Ω → S) (R : Ω → Ω)
+    (hF : Measurable F) (hR : Measurable R) (n : ℕ) :
+    Measurable (successiveBlock F R n) := by
+  induction n with
+  | zero => exact hF
+  | succ n ih => exact ih.comp hR
+
+-- One block and the translated future are independent, with the future
+-- having the original conditioned path law.
+private theorem successiveBlock_product_initial
+    (F : Ω → S) (R : Ω → Ω) (hF : Measurable F) (hR : Measurable R)
+    (h : ∀ A : Set S, ∀ B : Set Ω, MeasurableSet A → MeasurableSet B →
+      μ (F ⁻¹' A ∩ R ⁻¹' B) = μ (F ⁻¹' A) * μ B)
+    (t : ℕ → Set S) (ht : ∀ i, MeasurableSet (t i)) (n : ℕ) :
+    μ (⋂ i ∈ Finset.range n, successiveBlock F R i ⁻¹' t i) =
+      ∏ i ∈ Finset.range n, μ (F ⁻¹' t i) := by
+  induction n generalizing t with
+  | zero => simp
+  | succ n ih =>
+    let B := ⋂ i ∈ Finset.range n, successiveBlock F R i ⁻¹' t (i+1)
+    have hB : MeasurableSet B := by
+      exact MeasurableSet.iInter fun i => MeasurableSet.iInter fun _ =>
+        (measurable_successiveBlock F R hF hR i) (ht (i+1))
+    have he : (⋂ i ∈ Finset.range (n+1), successiveBlock F R i ⁻¹' t i) =
+        F ⁻¹' t 0 ∩ R ⁻¹' B := by
+      ext U
+      simp only [mem_iInter, Finset.mem_range, Set.mem_inter_iff, Set.mem_preimage, B]
+      constructor
+      · intro hh
+        exact ⟨hh 0 (by omega), fun i hi => hh (i+1) (by omega)⟩
+      · rintro ⟨hzero, hnext⟩ i hi
+        cases i with
+        | zero => exact hzero
+        | succ j => exact hnext j (by omega)
+    rw [he, h (t 0) B (ht 0) hB]
+    change μ (F ⁻¹' t 0) * μ (⋂ i ∈ Finset.range n, successiveBlock F R i ⁻¹' t (i+1)) = _
+    rw [ih (fun i => t (i+1)) (fun i => ht (i+1)), Finset.prod_range_succ']
+    exact mul_comm _ _
+
+private theorem iterated_block_product {Z : ℕ → Ω → S} {Q : Measure S} [IsProbabilityMeasure Q]
+    (h : ∀ (t : ℕ → Set S), (∀ i, MeasurableSet (t i)) → ∀ n,
+      μ (⋂ i ∈ Finset.range n, Z i ⁻¹' t i) = ∏ i ∈ Finset.range n, Q (t i)) (s : Finset ℕ) (t : ℕ → Set S) (ht : ∀ i, MeasurableSet (t i)) :
+    μ (⋂ i ∈ s, Z i ⁻¹' t i) = ∏ i ∈ s, Q (t i) := by
+  classical
+  set n := s.sup id + 1 with hn
+  have hsub : s ⊆ Finset.range n := by
+    intro i hi
+    simp only [Finset.mem_range, hn]
+    have hle := Finset.le_sup (f := id) hi
+    simp only [id] at hle
+    omega
+  set t' : ℕ → Set S := fun i => if i ∈ s then t i else univ with ht'def
+  have ht' : ∀ i, MeasurableSet (t' i) := by
+    intro i
+    by_cases hi : i ∈ s
+    · simp only [t', hi, if_true]
+      exact ht i
+    · simp only [t', hi, if_false]
+      exact MeasurableSet.univ
+  have hset : (⋂ i ∈ Finset.range n, Z i ⁻¹' t' i) = ⋂ i ∈ s, Z i ⁻¹' t i := by
+    ext ω
+    simp only [mem_iInter, Finset.mem_range]
+    constructor
+    · intro hh i hi
+      have h1 := hh i (Finset.mem_range.mp (hsub hi))
+      simpa only [t', hi, if_true] using h1
+    · intro hh i hi
+      by_cases his : i ∈ s
+      · simpa only [t', his, if_true] using hh i his
+      · simp only [t', his, if_false, mem_preimage, mem_univ]
+  have hprod1 : ∏ i ∈ Finset.range n, Q (t' i) = ∏ i ∈ s, Q (t' i) := by
+    refine (Finset.prod_subset (s₁ := s) (s₂ := Finset.range n) ?_ ?_).symm
+    · intro i hi
+      simpa using hsub hi
+    · intro i _ his
+      simp only [t', his, if_false]
+      exact measure_univ
+  have hprod2 : ∏ i ∈ s, Q (t' i) = ∏ i ∈ s, Q (t i) := by
+    refine Finset.prod_congr rfl fun i hi => ?_
+    simp only [t', hi, if_true]
+  rw [← hset, h t' ht' n, hprod1, hprod2]
+
+
+
+-- The iteration of the one-block factorisation proves mutual independence
+-- and the common law of all successive finite path segments.
+theorem successive_blocks_iid
+    (F : Ω → S) (R : Ω → Ω) (hF : Measurable F) (hR : Measurable R)
+    (h : ∀ A : Set S, ∀ B : Set Ω, MeasurableSet A → MeasurableSet B →
+      μ (F ⁻¹' A ∩ R ⁻¹' B) = μ (F ⁻¹' A) * μ B) :
+    iIndepFun (successiveBlock F R) μ ∧
+      ∀ n, μ.map (successiveBlock F R n) = μ.map F := by
+  let Q := μ.map F
+  let _ : IsProbabilityMeasure Q := Measure.isProbabilityMeasure_map hF.aemeasurable
+  have hinit (t : ℕ → Set S) (ht : ∀ i, MeasurableSet (t i)) (n : ℕ) :
+      μ (⋂ i ∈ Finset.range n, successiveBlock F R i ⁻¹' t i) =
+        ∏ i ∈ Finset.range n, Q (t i) := by
+    rw [successiveBlock_product_initial F R hF hR h t ht]
+    exact Finset.prod_congr rfl fun i _ => (Measure.map_apply hF (ht i)).symm
+  have hfinite (s : Finset ℕ) (t : ℕ → Set S) (ht : ∀ i, MeasurableSet (t i)) :=
+    iterated_block_product (μ := μ) (Q := Q) hinit s t ht
+  have hmarg (n : ℕ) : μ.map (successiveBlock F R n) = Q := by
+    refine Measure.ext fun C hC => ?_
+    rw [Measure.map_apply (measurable_successiveBlock F R hF hR n) hC]
+    have hkey := hfinite {n} (fun i => if i = n then C else univ) (fun i => by
+      split_ifs
+      · exact hC
+      · exact MeasurableSet.univ)
+    simpa using hkey
+  refine ⟨?_, hmarg⟩
+  rw [iIndepFun_iff_measure_inter_preimage_eq_mul]
+  intro s sets hs
+  classical
+  let t (i : ℕ) := if i ∈ s then sets i else univ
+  have ht (i : ℕ) : MeasurableSet (t i) := by
+    by_cases hi : i ∈ s
+    · simpa only [t, if_pos hi] using hs i hi
+    · simp [t, hi]
+  have he : (⋂ i ∈ s, successiveBlock F R i ⁻¹' sets i) =
+      ⋂ i ∈ s, successiveBlock F R i ⁻¹' t i := by
+    refine iInter_congr (fun i => iInter_congr (fun hi => ?_))
+    simp [t, hi]
+  rw [he, hfinite s t ht]
+  refine Finset.prod_congr rfl (fun i hi => ?_)
+  change Q (if i ∈ s then sets i else univ) = _
+  rw [if_pos hi, ← hmarg i, Measure.map_apply (measurable_successiveBlock F R hF hR i) (hs i hi)]
+
+end IteratedRegeneration
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -3307,3 +3449,5 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.seed_regeneration_past_factor
 #print axioms ManuscriptStatements.seed_regeneration_independence
+
+#print axioms ManuscriptStatements.successive_blocks_iid
