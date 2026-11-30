@@ -1,7 +1,8 @@
 # Statement and model correspondence
 
-This record covers the two principal theorem statements; it is not a
-line-by-line audit of every auxiliary proposition in the manuscript.
+This record covers the model, the two principal theorems, and the
+statement-level coverage of the 21 numbered results in the manuscript.
+It is not a line-by-line formalisation of the LaTeX proofs.
 Successful proof checking is recorded separately in
 [VERIFICATION-94cc7117.md](VERIFICATION-94cc7117.md).
 
@@ -49,3 +50,70 @@ walkers.
 
 No manuscript erratum is asserted here, and no assumption that every
 auxiliary formulation has an unconditional proof is made.
+
+## Manuscript-statement audit
+
+The source checked here is also named `main_1d(4).tex` (identical SHA-256
+to the source recorded above). The following correspondence uses the
+manuscript's LaTeX references and the declarations in
+[`audit/ManuscriptStatements.lean`](../audit/ManuscriptStatements.lean),
+unless a different module is indicated.
+
+At [`aac4f9d`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/aac4f9d61ee71f2c43e521c1211be3585aeed750),
+[CI run 46362108913](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46362108913)
+reported 51 declarations with only permitted axioms, two declarations
+with elaboration-error dependencies, and one declaration whose elaboration
+timed out. The existing 1,322-declaration diameter audit also passed.
+The following table records statement coverage, not a count of completed
+manuscript proofs.
+
+| Manuscript reference | Lean declaration(s) | Scope |
+| --- | --- | --- |
+| `main` | `common_speed`, `M4Blk.main_claim` | Verified |
+| `maxdistance` | `Swarming.swarm_diameter` | Verified in the principal theorem certificate |
+| `crossing` | `crossing_stopped`, `crossing_at_time` | Verified integrated inequality on measurable stopped events |
+| `transience` | `transience` | Verified convergence and uniform sublinear backward displacement |
+| `ball` | `ballistic` | Verified lower speed bound, with the constant chosen before N |
+| `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_bilateral_exponential_moment` | Verified estimates; explicit uniformity and integral/series correspondence checks noted below |
+| `max-spatial-sums` | `spatial_sums` | Verified |
+| `occupation-comparison` | `occupation_comparison` | Verified with exact summation limits and projected potential |
+| `group` | `separated_group_gap`, `group_potential_comparison`, `separated_group_enlarged_drift` | Verified, including the revealed-uniform filtration |
+| `diameter` | `sublinear_diameter` | Verified |
+| `tight` | `cubic_block` | Verified |
+| `extremal-coalescence` | `extremal_coalescence_max`, `extremal_coalescence_min` | Verified |
+| `record-trial` | `record_trial_stopped`, `record_trial_concentration` | Verified integrated lower bound and concentration |
+| `max-linear-block` | `linear_block` | Verified |
+| `max-minimum-occupation` | `outside_minimum_occupation_all_scales` | Verified for outside-array measurable random sets and almost surely finite stopping times |
+| `record-tightness` | `record_tightness` | Verified threshold formulation |
+| `regen` | `regeneration_basic`, `first_regeneration_independence`, `seed_regeneration_independence`, `successive_blocks_iid`, `regeneration_path_factor`, `actual_regeneration_paths_iid` | First four verified; last two awaiting verification |
+| `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `regeneration_basic` | Verified finite-path observation and moment bounds; second moment expressed as a finite nonnegative integral |
+| `max-two-local` | `two_walker_block` | Verified |
+| `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | First verified; ordinary expectation and integrability declaration awaiting verification |
+| `max-trial-lemma` | `max_trial_stopped` | Verified integrated inequality on measurable stopped events |
+
+### Formulation checks
+
+- The stopped conditional probability statements are expressed as inequalities
+  tested on measurable stopped events. The conversion to conditional
+  expectation inequalities should use the stopped sigma algebra and the
+  measurability of the corresponding bound, not conditioning on exact
+  real-valued histories.
+- The projected potential in the manuscript's occupation comparison agrees
+  with `Swarming.Enl.ProjLedger.projH`, which is defined by conditional
+  expectation for each fixed spatial argument. The verified spatial correction
+  uses the weight at the previous site and the manuscript's exact endpoints.
+- The spatial estimates use nonnegative integrals. The backward truncation
+  formula and boundedness of the increasing truncations are verified.
+  The forward exponential-moment audit currently fixes N before choosing the
+  constants; the exact uniform-in-N quantifier order and the ordinary
+  expectation/series formulations deserve an explicit final check.
+- Record durations are represented by extended natural numbers and converted
+  to natural numbers in the finite sums. Their interpretation uses the
+  almost-sure finiteness of record times. The verified second-moment bound is
+  finiteness of the nonnegative integral, not an independently audited real
+  integrability declaration.
+- The finite regeneration path is represented by its level, duration, and
+  path stopped at that duration. The two pending declarations connect the
+  existing first-block factorisation to mutual independence of these paths.
+- This audit does not establish that the LaTeX proof is reproduced step by step.
+  The repository does not currently compile or track the manuscript in CI.

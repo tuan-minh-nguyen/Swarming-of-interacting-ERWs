@@ -106,24 +106,20 @@ The workflow does not compile the LaTeX manuscript.
 
 - Theorems 1.1 and 1.2: verified; see the
   [principal theorem certificate](docs/VERIFICATION-94cc7117.md).
-- Manuscript-statement audit: **48 of 49 declarations** passed individual
+- Manuscript-statement audit: **51 of 54 declarations** passed individual
   elaboration and axiom checks at
-  [`bc74dcf`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/bc74dcfe86716acc449cd4699d299461e87d97c5)
-  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46357092443)).
+  [`aac4f9d`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/aac4f9d61ee71f2c43e521c1211be3585aeed750)
+  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46362108913)).
   The complete audit did not pass at that revision.
-- Verified additions include the separated-group estimates, random-set
-  minimum occupation estimate, spatial exponential moments, record-duration
-  second moment, occupation comparison, first-regeneration independence under
-  both laws, and the abstract successive-block independence theorem.
+- The bounded record occupation identity, including its Cesàro formulation
+  for finite translated paths, is now verified. The three outstanding
+  declarations concern actual regeneration path independence and integrability
+  of the regeneration occupation count. Corrections have been submitted.
 
-The remaining checks are the general bounded record-reward identity
-(`record_reward_average`), its newly added Cesàro formulation in ordinary
-expectations, and the application of successive-block independence to the
-actual finite regeneration paths. The current audit contains 54 declarations. It also checks finite-path observations
-and integrability of the regeneration occupation count.
-The number of audited declarations is not a completion percentage for the
-manuscript. Only a successful build and axiom audit
-certify a new checkpoint.
+See the [statement-by-statement review](docs/STATEMENT-REVIEW.md) for the
+scope of the checks and the remaining formulation checks. The number of
+audited declarations is not a completion percentage for the manuscript.
+Only a successful build and axiom audit certify a new checkpoint.
 
 To replay the manuscript-statement audit after building the Lean libraries:
 
