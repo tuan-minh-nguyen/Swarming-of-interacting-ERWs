@@ -4274,6 +4274,120 @@ theorem crossing_conditional (N m : ℕ) (p : ℝ)
   rw [hIU, Set.indicator_of_mem hUA] at hU
   simpa only [g, Set.indicator_of_mem hUA] using hU
 
+-- Conditional maximal deviation bound for a bounded-increment martingale
+-- at a finite stopping time.
+theorem stopped_martingale_conditional {Ω : Type*} [M : MeasurableSpace Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (ℱ : Filtration ℕ M)
+    (Q : ℕ → Ω → ℝ) (σ : Ω → ℕ)
+    (hσ : IsStoppingTime ℱ (fun U => (σ U : WithTop ℕ)))
+    (hQm : ∀ t, StronglyMeasurable[ℱ t] (Q t))
+    (hQi : ∀ t, Integrable (Q t) μ)
+    (hQ0 : ∀ t, μ[StoppedWindow.increments Q t | ℱ t] =ᵐ[μ] 0)
+    (C : ℝ) (hC : 0 < C) (hbdd : ∀ t U, |Q (t+1) U - Q t U| ≤ C)
+    (n : ℕ) (hn : 1 ≤ n) (ε : ℝ) (hε : 0 < ε) :
+    ∀ᵐ U ∂μ,
+      μ[(StoppedWindow.stoppedWindow Q σ n ε).indicator (fun _ => (1 : ℝ)) |
+        hσ.measurableSpace] U ≤
+        2 * ((n : ℝ)+1)^2 * Real.exp (-(ε^2)/(4*(n : ℝ)*C^2)) := by
+  classical
+  let E := StoppedWindow.stoppedWindow Q σ n ε
+  let c : ℝ := 2 * ((n : ℝ)+1) * Real.exp (-(ε^2)/(4*(n : ℝ)*C^2))
+  let K : ℝ := 2 * ((n : ℝ)+1)^2 * Real.exp (-(ε^2)/(4*(n : ℝ)*C^2))
+  have hc : 0 ≤ c := by dsimp [c]; positivity
+  have hK : 0 ≤ K := by dsimp [K]; positivity
+  have hslice (j : ℕ) : MeasurableSet[ℱ j] {U : Ω | σ U = j} := by
+    rw [nat_stopping_slice_eq σ j]
+    exact hσ.measurableSet_eq_of_countable j
+  have hSm : Measurable σ := by
+    intro t ht
+    have he : σ ⁻¹' t = ⋃ j ∈ t, {U : Ω | σ U = j} := by
+      ext U
+      simp
+    rw [he]
+    exact MeasurableSet.iUnion fun j => MeasurableSet.iUnion fun _ =>
+      ℱ.le j _ (hslice j)
+  have hq (k : ℕ) : Measurable (fun U => Q (σ U+k) U) :=
+    measurable_nat_index σ hSm (fun j => Q (j+k))
+      (fun j => (hQm (j+k)).measurable.mono (ℱ.le _) le_rfl)
+  have hE : MeasurableSet E := by
+    have he : E = ⋃ s : ℕ, ⋃ (_ : s ≤ n), ⋃ k : ℕ, ⋃ (_ : k ≤ n-s),
+        {U : Ω | ε ≤ |Q (σ U+s+k) U - Q (σ U+s) U|} := by
+      ext U
+      simp [E, StoppedWindow.stoppedWindow]
+    rw [he]
+    exact MeasurableSet.iUnion fun s => MeasurableSet.iUnion fun _ =>
+      MeasurableSet.iUnion fun k => MeasurableSet.iUnion fun _ =>
+        by
+          have hm : Measurable (fun U => Q (σ U+s+k) U) := by
+            simpa only [Nat.add_assoc] using hq (s+k)
+          exact measurableSet_le measurable_const ((hm.sub (hq s)).abs)
+  let f : Ω → ℝ := E.indicator (fun _ => 1)
+  let g : Ω → ℝ := fun _ => K
+  have hfi : Integrable f μ := (integrable_const (1 : ℝ)).indicator hE
+  have hgi : Integrable g μ := integrable_const _
+  have htest (H : Set Ω) (hH : MeasurableSet[hσ.measurableSpace] H) :
+      μ.real (H ∩ E) ≤ K * μ.real H := by
+    let B (j : ℕ) := H ∩ {U : Ω | σ U = j}
+    have hB (j : ℕ) : MeasurableSet[ℱ j] (B j) := by
+      dsimp [B]
+      rw [nat_stopping_slice_eq σ j]
+      exact (hσ.measurableSet_inter_eq_iff H j).mp
+        (hH.inter (hσ.measurableSet_eq_of_countable' j))
+    have hdisj : Pairwise (Function.onFun Disjoint B) := by
+      intro j k hjk
+      exact Set.disjoint_left.mpr fun U hj hk => hjk (hj.2.symm.trans hk.2)
+    have hunion : (⋃ j, B j) = H := by
+      ext U
+      simp [B]
+    have hstep (s : ℕ) : μ.real (⋃ j, StoppedWindow.bandWindow Q B n ε s j)
+        ≤ c * μ.real H := by
+      have hsum : (∑' j, μ (StoppedWindow.bandWindow Q B n ε s j)) ≤
+          ENNReal.ofReal c * μ H := by
+        calc
+          _ ≤ ∑' j, ENNReal.ofReal c * μ (B j) := by
+            apply ENNReal.tsum_le_tsum
+            intro j
+            have hj := StoppedWindow.bandWindow_bound hQm hQi hQ0 hC hbdd hB hn hε s j
+            have hj' : μ.real (StoppedWindow.bandWindow Q B n ε s j) ≤
+                c * μ.real (B j) := by
+              simpa only [c, mul_comm] using hj
+            rw [← ENNReal.ofReal_toReal (measure_ne_top μ (StoppedWindow.bandWindow Q B n ε s j))]
+            refine (ENNReal.ofReal_le_ofReal hj').trans_eq ?_
+            rw [ENNReal.ofReal_mul hc, Measure.real_def, ENNReal.ofReal_toReal (measure_ne_top μ _)]
+          _ = _ := by
+            rw [ENNReal.tsum_mul_left, ← measure_iUnion hdisj (fun j => ℱ.le j _ (hB j)), hunion]
+      have hfin : ENNReal.ofReal c * μ H ≠ ⊤ :=
+        ENNReal.mul_ne_top ENNReal.ofReal_ne_top (measure_ne_top μ H)
+      have hmass := (measure_iUnion_le (fun j => StoppedWindow.bandWindow Q B n ε s j)).trans hsum
+      have hr := ENNReal.toReal_mono hfin hmass
+      rwa [ENNReal.toReal_mul, ENNReal.toReal_ofReal hc] at hr
+    have hsub : H ∩ E ⊆
+        ⋃ s ∈ Finset.range (n+1), ⋃ j, StoppedWindow.bandWindow Q B n ε s j := by
+      rintro U ⟨hUH,s,hs,k,hk,hdev⟩
+      refine Set.mem_biUnion (Finset.mem_range.mpr (Nat.lt_succ_of_le hs)) ?_
+      exact Set.mem_iUnion.mpr ⟨σ U, ⟨hUH,rfl⟩, k, hk.trans (Nat.sub_le n s), hdev⟩
+    calc
+      μ.real (H ∩ E) ≤ μ.real (⋃ s ∈ Finset.range (n+1),
+          ⋃ j, StoppedWindow.bandWindow Q B n ε s j) :=
+        measureReal_mono hsub (measure_ne_top μ _)
+      _ ≤ ∑ s ∈ Finset.range (n+1),
+          μ.real (⋃ j, StoppedWindow.bandWindow Q B n ε s j) :=
+        measureReal_biUnion_finset_le _ _
+      _ ≤ ∑ _s ∈ Finset.range (n+1), c * μ.real H :=
+        Finset.sum_le_sum fun s _ => hstep s
+      _ = K * μ.real H := by
+        rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+        push_cast
+        dsimp [c,K]
+        ring
+  have h := condExp_le_of_tests hσ.measurableSpace_le μ f g hfi hgi (by
+    intro H hH
+    change (∫ U in H, E.indicator (fun _ => (1 : ℝ)) U ∂μ) ≤ ∫ U in H, K ∂μ
+    rw [setIntegral_indicator hE, setIntegral_one_eq_measureReal, setIntegral_const, smul_eq_mul]
+    simpa only [mul_comm] using htest H hH)
+  rw [condExp_const hσ.measurableSpace_le K] at h
+  exact h
+
 end StoppedConditionalProbability
 
 end ManuscriptStatements
@@ -4375,3 +4489,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.max_trial_conditional
 
 #print axioms ManuscriptStatements.crossing_conditional
+
+#print axioms ManuscriptStatements.stopped_martingale_conditional

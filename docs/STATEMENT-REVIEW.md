@@ -92,6 +92,7 @@ manuscript proofs.
 
 ### Formulation checks
 
+- The new `stopped_martingale_conditional` declaration retains the probability of the conditioning event in the maximal deviation estimate. Its verification is pending.
 - The stopped conditional probability statements are expressed as inequalities
   tested on measurable stopped events. The new record-trial conditional probability declaration uses the actual
   stopped sigma algebra and the integral testing characterization. The other
