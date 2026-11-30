@@ -1942,6 +1942,99 @@ theorem record_duration_second_moment (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
 
 end RecordMoments
 
+
+section FirstRegenerationIndependence
+
+open RawInitialPathLaw SwarmSeg Swarming.Trajectory
+
+-- At a fixed first-regeneration level and time, allow every measurable
+-- condition on the finite path before the regeneration.
+theorem first_regeneration_past_factor (N m : ℕ) (p : ℝ)
+    (q : LevelTime)
+    (hV : arrayMeasure N {U : Array N | posPath p m U ∈ strictPos (N := N)} ≠ 0)
+    (A : Set (Fin (q.1.2 + 1) → Fin N → ℤ)) (hA : MeasurableSet A)
+    (B : Set (RegenPath.Path N)) (hB : MeasurableSet B) :
+    arrayMeasure N (rawFirstCell p m q B ∩ {U | pastProj p m q.1.2 U ∈ A}) =
+      arrayMeasure N (rawFirstCell p m q Set.univ ∩ {U | pastProj p m q.1.2 U ∈ A}) *
+        normalizedStrictLaw p m N B := by
+  let V := arrayMeasure N {U : Array N | posPath p m U ∈ strictPos (N := N)}
+  let C := rawPrefix (N := N) q.1.2 (q.1.1 : ℤ) ∩ A
+  let M := arrayMeasure N (recordPastSet p m q.1.2 (q.1.1 : ℤ) C)
+  have hC : MeasurableSet C := (measurableSet_rawPrefix q.1.2 (q.1.1 : ℤ)).inter hA
+  have he (E : Set (RegenPath.Path N)) (hE : MeasurableSet E) :
+      arrayMeasure N (rawFirstCell p m q E ∩ {U | pastProj p m q.1.2 U ∈ A}) =
+        M * arrayMeasure N {U : Array N | posPath p m U ∈ strictPos (N := N) ∩ E} := by
+    have hf := freshlawStrict_past p m q.1.2 (q.1.1 : ℤ) hC hE
+    convert hf using 2
+    ext U
+    simp only [rawFirstCell, Set.mem_inter_iff, Set.mem_setOf_eq, C]
+    tauto
+  have htotal : arrayMeasure N (rawFirstCell p m q Set.univ ∩
+      {U | pastProj p m q.1.2 U ∈ A}) = M * V := by
+    simpa only [Set.inter_univ, V] using he Set.univ MeasurableSet.univ
+  rw [he B hB, htotal, normalizedStrictLaw_apply p m N hB]
+  change _ = (M * V) * (V⁻¹ * _)
+  rw [mul_assoc M V, ← mul_assoc V, ENNReal.mul_inv_cancel hV (measure_ne_top _ _), one_mul]
+
+-- Every measurable event of the stopped finite path, specified separately
+-- for each possible first-regeneration level and time.
+theorem first_regeneration_independence (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (A : (q : LevelTime) → Set (Fin (q.1.2 + 1) → Fin N → ℤ))
+    (hA : ∀ q, MeasurableSet (A q))
+    (B : Set (RegenPath.Path N)) (hB : MeasurableSet B) :
+    let H := ⋃ q : LevelTime, rawFirstCell p m q Set.univ ∩
+      {U | pastProj p m q.1.2 U ∈ A q}
+    arrayMeasure N (H ∩ {U | firstFutureZ p m U ∈ B}) =
+      arrayMeasure N H * (SwarmFB.seedCond (p := p) (m := m) (N := N)).map (posPath p m) B := by
+  dsimp only
+  let H (q : LevelTime) := rawFirstCell p m q Set.univ ∩
+      {U : Array N | pastProj p m q.1.2 U ∈ A q}
+  let K (q : LevelTime) := rawFirstCell p m q B ∩
+      {U : Array N | pastProj p m q.1.2 U ∈ A q}
+  have hN₀ : 0 < N := by omega
+  have hV : arrayMeasure N {U : Array N | posPath p m U ∈ strictPos (N := N)} ≠ 0 :=
+    SwarmSeed.strictPos_measure_ne_zero hp₀ hp₁ hm hN
+  have hHd : Pairwise (fun q r => Disjoint (H q) (H r)) := by
+    intro q r hqr
+    exact (pairwise_disjoint_rawFirstCell p m Set.univ hN₀ hqr).mono
+      Set.inter_subset_left Set.inter_subset_left
+  have hKd : Pairwise (fun q r => Disjoint (K q) (K r)) := by
+    intro q r hqr
+    exact (pairwise_disjoint_rawFirstCell p m B hN₀ hqr).mono
+      Set.inter_subset_left Set.inter_subset_left
+  have hHm (q : LevelTime) : MeasurableSet (H q) :=
+    (measurableSet_rawFirstCell p m q MeasurableSet.univ).inter
+      ((measurable_pastProj p m q.1.2 N) (hA q))
+  have hKm (q : LevelTime) : MeasurableSet (K q) :=
+    (measurableSet_rawFirstCell p m q hB).inter
+      ((measurable_pastProj p m q.1.2 N) (hA q))
+  have heq : (⋃ q, H q) ∩ {U | firstFutureZ p m U ∈ B} = ⋃ q, K q := by
+    ext U
+    constructor
+    · rintro ⟨hU,hB'⟩
+      obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hU
+      have hf := firstFutureZ_eq_of_rawFirstCell p m q hN₀ hq.1
+      rw [hf] at hB'
+      have hcell := (mem_rawFirstCell p m q Set.univ U).mp hq.1
+      exact Set.mem_iUnion.mpr ⟨q,(mem_rawFirstCell p m q B U).mpr
+        ⟨hcell.1,hcell.2.1,hB'⟩,hq.2⟩
+    · intro hU
+      obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hU
+      have hcell := (mem_rawFirstCell p m q B U).mp hq.1
+      have hwhole : U ∈ rawFirstCell p m q Set.univ :=
+        (mem_rawFirstCell p m q Set.univ U).mpr ⟨hcell.1,hcell.2.1,Set.mem_univ _⟩
+      refine ⟨Set.mem_iUnion.mpr ⟨q,hwhole,hq.2⟩,?_⟩
+      change firstFutureZ p m U ∈ B
+      rw [firstFutureZ_eq_of_rawFirstCell p m q hN₀ hwhole]
+      exact hcell.2.2
+  change arrayMeasure N ((⋃ q, H q) ∩ {U | firstFutureZ p m U ∈ B}) = _
+  rw [heq, measure_iUnion hKd hKm, measure_iUnion hHd hHm,
+    ← normalizedStrictLaw_eq_seedCond_map, ← ENNReal.tsum_mul_right]
+  exact tsum_congr fun q => first_regeneration_past_factor N m p q hV (A q) (hA q) B hB
+
+end FirstRegenerationIndependence
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -1998,3 +2091,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.outside_minimum_occupation_all_scales
 
 #print axioms ManuscriptStatements.record_duration_second_moment
+
+#print axioms ManuscriptStatements.first_regeneration_past_factor
+#print axioms ManuscriptStatements.first_regeneration_independence
