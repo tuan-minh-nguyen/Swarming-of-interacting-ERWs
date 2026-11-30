@@ -1,5 +1,6 @@
 import Swarm
 import SwarmDiameter
+import Mathlib.MeasureTheory.Integral.Layercake
 
 open Filter MeasureTheory Set
 open Swarming.Uniform SwarmRestart SwarmFresh RawStrictTransport
@@ -2939,6 +2940,150 @@ theorem spatial_bilateral_exponential_moment (p : ℝ) (m : ℕ)
 
 end BilateralMoment
 
+
+section GeneralRecordAverage
+
+-- Integrate the probabilities of the level sets of bounded observations.
+private theorem bounded_reward_tendsto {Ω : Type*} [MeasurableSpace Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (ν : Measure ℝ) [IsProbabilityMeasure ν]
+    (f : ℕ → Ω → ℝ) (hf : ∀ r, Measurable (f r))
+    (h₀ : ∀ r U, 0 ≤ f r U) (h₁ : ∀ r U, f r U ≤ 1)
+    (hν₀ : ∀ᵐ x ∂ν, 0 ≤ x) (hν₁ : ∀ᵐ x ∂ν, x ≤ 1)
+    (h : ∀ y : ℝ, Tendsto (fun r => μ.real {U | y ≤ f r U})
+      atTop (nhds (ν.real (Ici y)))) :
+    Tendsto (fun r => ∫ U, f r U ∂μ) atTop (nhds (∫ x, x ∂ν)) := by
+  let λ := (volume : Measure ℝ).restrict (Ioc 0 1)
+  let _ : IsFiniteMeasure λ := isFiniteMeasure_restrict.mpr (by simp)
+  have hi (r : ℕ) : Integrable (f r) μ :=
+    Integrable.of_bound (hf r).aestronglyMeasurable 1
+      (Eventually.of_forall fun U => by rw [Real.norm_eq_abs, abs_of_nonneg (h₀ r U)]; exact h₁ r U)
+  have hνi : Integrable (fun x : ℝ => x) ν := by
+    apply Integrable.of_bound measurable_id.aestronglyMeasurable 1
+    filter_upwards [hν₀,hν₁] with x hx₀ hx₁
+    simpa only [Real.norm_eq_abs, abs_of_nonneg hx₀] using hx₁
+  have hmeas (r : ℕ) : Measurable (fun y : ℝ => μ.real {U | y ≤ f r U}) := by
+    apply Antitone.measurable
+    intro y z hyz
+    exact measureReal_mono (fun U hU => hyz.trans hU) (measure_ne_top μ _)
+  have hc (r : ℕ) : (∫ U, f r U ∂μ) = ∫ y, μ.real {U | y ≤ f r U} ∂λ :=
+    (hi r).integral_eq_integral_Ioc_meas_le (Eventually.of_forall (h₀ r))
+      (Eventually.of_forall (h₁ r))
+  have hcν : (∫ x, x ∂ν) = ∫ y, ν.real (Ici y) ∂λ :=
+    hνi.integral_eq_integral_Ioc_meas_le hν₀ hν₁
+  simp_rw [hc,hcν]
+  exact tendsto_integral_of_dominated_convergence (μ := λ) (fun _ => (1 : ℝ))
+    (fun r => (hmeas r).aestronglyMeasurable) (integrable_const 1)
+    (fun r => Eventually.of_forall fun y => by
+      rw [Real.norm_eq_abs,abs_of_nonneg measureReal_nonneg]
+      exact measureReal_le_one)
+    (Eventually.of_forall h)
+
+-- Lemma record-average, in the stronger form of convergence at individual
+-- record levels. The shift identity expresses the use of the same function
+-- of each translated record interval.
+theorem record_reward_average (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (f : ℕ → RegenPath.Path N → ℝ) (hf : ∀ r, Measurable (f r))
+    (h₀ : ∀ r X, 0 ≤ f r X) (h₁ : ∀ r X, f r X ≤ 1)
+    (hshift : ∀ {X : RegenPath.Path N} {t d : ℕ}, SwarmChain.pathRec t (d : ℤ) X →
+      ∀ r, f r (SwarmChain.pathRel t (d : ℤ) X) = f (d+r) X) :
+    let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    let D := firstLevel (N := N) p m
+    let b := ∫⁻ U, (D U : ℝ≥0∞) ∂μ
+    Tendsto (fun r => ∫ U, f r (posPath p m U) ∂arrayMeasure N) atTop
+      (nhds ((∫⁻ U, ∑ r ∈ Finset.range (D U), ENNReal.ofReal (f r (posPath p m U)) ∂μ).toReal / b.toReal)) := by
+  dsimp only
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let _ : IsProbabilityMeasure μ := SwarmFB.seedCond_isProbabilityMeasure
+    (SwarmSeed.strictPos_measure_ne_zero hp₀ hp₁ hm hN)
+  let D := firstLevel (N := N) p m
+  let b := ∫⁻ U, (D U : ℝ≥0∞) ∂μ
+  let Y (r : ℕ) (U : Array N) := f r (posPath p m U)
+  let A (r : ℕ) := {U : Array N | r < D U}
+  let κ := Measure.sum (fun r : ℕ => (μ.restrict (A r)).map (Y r))
+  let ν := b⁻¹ • κ
+  have hD : Measurable D := measurable_firstLevel p m
+  have hA (r : ℕ) : MeasurableSet (A r) := measurableSet_Ioi.preimage hD
+  have hY (r : ℕ) : Measurable (Y r) := (hf r).comp (measurable_posPath p m N)
+  have hb₀ : 0 < b.toReal := (tendsto_record_duration_tail_occupation hp₀ hp₁ hm hN 0).1
+  have hb : b ≠ ∞ := (tendsto_record_duration_tail_occupation hp₀ hp₁ hm hN 0).2.1
+  have hκ (B : Set ℝ) (hB : MeasurableSet B) :
+      κ B = ∑' r : ℕ, μ {U | r < D U ∧ Y r U ∈ B} := by
+    dsimp only [κ]
+    rw [Measure.sum_apply _ hB]
+    apply tsum_congr
+    intro r
+    rw [Measure.map_apply (hY r) hB, Measure.restrict_apply (hY r hB), Set.inter_comm]
+    rfl
+  have htotal : κ univ = b := by
+    rw [hκ univ MeasurableSet.univ]
+    have he := tsum_measure_before_eq_lintegral_count μ hD
+      (fun _ => (univ : Set (Array N))) (fun _ => MeasurableSet.univ)
+    simpa only [Set.mem_univ, and_true, Set.indicator_univ, Finset.sum_const,
+      Finset.card_range, nsmul_eq_mul, mul_one] using he
+  let _ : IsProbabilityMeasure ν := ⟨by
+    change (b⁻¹ • κ) univ = 1
+    rw [Measure.smul_apply,smul_eq_mul,htotal,ENNReal.inv_mul_cancel
+      (ENNReal.toReal_pos_iff.mp hb₀).1 hb]⟩
+  have hνapp (B : Set ℝ) (hB : MeasurableSet B) :
+      ν.real B = (∑' r : ℕ, μ.real {U | r < D U ∧ Y r U ∈ B}) / b.toReal := by
+    change ((b⁻¹ • κ).real B) = _
+    rw [measureReal_def,Measure.smul_apply,smul_eq_mul, hκ B hB,
+      ENNReal.toReal_mul,ENNReal.toReal_inv, ENNReal.tsum_toReal_eq (fun _ => measure_ne_top μ _),
+      div_eq_mul_inv,mul_comm]
+    rfl
+  have hνzero (B : Set ℝ) (hB : MeasurableSet B)
+      (hB' : ∀ r U, Y r U ∉ B) : ν B = 0 := by
+    change (b⁻¹ • κ) B = 0
+    rw [Measure.smul_apply,smul_eq_mul,hκ B hB]
+    have he (r : ℕ) : {U | r < D U ∧ Y r U ∈ B} = ∅ := by
+      ext U
+      simp [hB' r U]
+    simp [he]
+  have hν₀ : ∀ᵐ x ∂ν, 0 ≤ x := by
+    rw [ae_iff]
+    exact hνzero (Iio 0) measurableSet_Iio (fun r U h => not_lt_of_ge (h₀ r _) h)
+  have hν₁ : ∀ᵐ x ∂ν, x ≤ 1 := by
+    rw [ae_iff]
+    exact hνzero (Ioi 1) measurableSet_Ioi (fun r U h => not_lt_of_ge (h₁ r _) h)
+  have hprob (y : ℝ) : Tendsto (fun r => (arrayMeasure N).real {U | y ≤ Y r U})
+      atTop (nhds (ν.real (Ici y))) := by
+    rw [hνapp (Ici y) measurableSet_Ici]
+    exact (tendsto_record_event_occupation hp₀ hp₁ hm hN
+      (fun r => {X | y ≤ f r X}) (fun r => measurableSet_Ici.preimage (hf r))
+      (fun hr r => by simp only [Set.mem_ofPred_eq,hshift hr r])).2.2
+  have hlim := bounded_reward_tendsto (arrayMeasure N) ν Y hY
+    (fun r U => h₀ r _) (fun r U => h₁ r _) hν₀ hν₁ hprob
+  have hi : (∫ x : ℝ, x ∂ν) =
+      (∫⁻ U, ∑ r ∈ Finset.range (D U), ENNReal.ofReal (Y r U) ∂μ).toReal / b.toReal := by
+    rw [integral_eq_lintegral_of_nonneg_ae hν₀ measurable_id.aestronglyMeasurable]
+    change (∫⁻ x : ℝ, ENNReal.ofReal x ∂(b⁻¹ • κ)).toReal = _
+    rw [lintegral_smul_measure,smul_eq_mul,ENNReal.toReal_mul,ENNReal.toReal_inv,div_eq_mul_inv,mul_comm]
+    congr 1
+    have he : (∫⁻ x : ℝ, ENNReal.ofReal x ∂κ) =
+        ∫⁻ U, ∑ r ∈ Finset.range (D U), ENNReal.ofReal (Y r U) ∂μ := by
+      dsimp only [κ]
+      rw [lintegral_sum_measure]
+      have hterm (r : ℕ) :
+          (∫⁻ x : ℝ, ENNReal.ofReal x ∂((μ.restrict (A r)).map (Y r))) =
+            ∫⁻ U, (A r).indicator (fun U => ENNReal.ofReal (Y r U)) U ∂μ := by
+        rw [lintegral_map ENNReal.measurable_ofReal (hY r), lintegral_indicator (hA r)]
+      simp_rw [hterm]
+      rw [← lintegral_tsum (fun r => (ENNReal.measurable_ofReal.comp (hY r)).indicator (hA r) |>.aemeasurable)]
+      apply lintegral_congr
+      intro U
+      rw [tsum_eq_sum (s := Finset.range (D U))]
+      · apply Finset.sum_congr rfl
+        intro r hr
+        exact Set.indicator_of_mem (show U ∈ A r from Finset.mem_range.mp hr) _
+      · intro r hr
+        exact Set.indicator_of_notMem (fun h => hr (Finset.mem_range.mpr h)) _
+    rw [he]
+  rw [hi] at hlim
+  exact hlim
+
+end GeneralRecordAverage
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -3010,3 +3155,5 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.hstar_truncation
 #print axioms ManuscriptStatements.spatial_bilateral_exponential_moment
+
+#print axioms ManuscriptStatements.record_reward_average

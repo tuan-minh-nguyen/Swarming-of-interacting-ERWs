@@ -66,7 +66,7 @@ jobs:
           import sys
           sys.path.insert(0, "scripts")
           from lean_sources import imports
-          paths = [*Path("Swarm").rglob("*.lean"), *Path("SwarmDiameter").glob("*.lean")]
+          paths = [*Path("Swarm").rglob("*.lean"), *Path("SwarmDiameter").glob("*.lean"), *Path("audit").glob("*.lean")]
           print("\n".join(sorted({m for p in paths for m in imports(p.read_text()) if m.startswith("Mathlib.")})))
           PYTHON
           )
@@ -131,4 +131,4 @@ jobs:
           lean -j1 -t0 audit/SwarmRenewal.lean
           lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > "$RUNNER_TEMP/manuscript-statements.log" 2>&1 || { cat "$RUNNER_TEMP/manuscript-statements.log"; exit 1; }
           cat "$RUNNER_TEMP/manuscript-statements.log"
-          python3 scripts/check_axioms.py "$RUNNER_TEMP/manuscript-statements.log" --expect 45
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/manuscript-statements.log" --expect 46
