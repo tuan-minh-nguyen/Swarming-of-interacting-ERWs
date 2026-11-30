@@ -1605,8 +1605,8 @@ theorem group_stopped_weighted_jump_failure_le_exp
 
 set_option maxHeartbeats 2000000 in
 theorem outside_minimum_occupation_failure_le_exp
-    {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) {m : ℕ} (hmN : m < N) :
-    ∃ C : ℝ, 0 < C ∧ ∀ T : ℕ, 1 ≤ T → ∀ {ε : ℝ}, 0 < ε →
+    {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) :
+    ∃ C : ℝ, 0 < C ∧ ∀ m : ℕ, m < N → ∀ T : ℕ, 1 ≤ T → ∀ {ε : ℝ}, 0 < ε →
       ∃ c : ℝ, 0 < c ∧ ∀ᶠ L : ℕ in atTop,
         ∀ (σ : Array N → ℕ∞) (J : Finset (Fin N)) (hJ : J.Nonempty)
           (S : Array N → Finset ℤ),
@@ -1639,7 +1639,7 @@ theorem outside_minimum_occupation_failure_le_exp
   let e := d / ((N : ℝ) + 1)
   have he : 0 < e := by dsimp only [e]; positivity
   refine ⟨e⁻¹, inv_pos.mpr he, ?_⟩
-  intro T hT ε hε
+  intro m hmN T hT ε hε
   obtain ⟨c, hc, hprob⟩ := group_stopped_weighted_jump_failure_le_exp (N := N) hp₀ hp₁ m T hT hB (mul_pos he hε)
   refine ⟨c, hc, ?_⟩
   filter_upwards [hprob] with L hL
@@ -1699,6 +1699,59 @@ theorem outside_minimum_occupation_failure_le_exp
 
 
 
+
+-- Full probability bound, including real T and every integer L ≥ 1.
+theorem outside_minimum_occupation_all_scales
+    {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) :
+    ∃ C : ℝ, 0 < C ∧ ∀ m : ℕ, m < N → ∀ T ε : ℝ, 0 < T → 0 < ε →
+      ∃ c K : ℝ, 0 < c ∧ 0 < K ∧ ∀ L : ℕ, 1 ≤ L →
+        ∀ (σ : Array N → ℕ∞) (J : Finset (Fin N)) (hJ : J.Nonempty)
+          (S : Array N → Finset ℤ),
+        (∀ t : ℕ, MeasurableSet[Swarming.Enl.enlFilt p m t] {U | σ U = (t : ℕ∞)}) →
+        arrayMeasure N {U | σ U = ⊤} = 0 →
+        Measurable[readMeas (outsideReads J)] S →
+        (arrayMeasure N).real {U |
+          ∃ s t : ℕ, (σ U).toNat ≤ s ∧ s ≤ t ∧ t ≤ (σ U).toNat + ⌊T * (L : ℝ)⌋₊ ∧
+            (∀ u ∈ Finset.Ico s t,
+              Xmin p m U J hJ u = RecordDefect.runMin (Xa p m U) u ∧
+              0 ≤ Xmin p m U J hJ u) ∧
+            C * ((S U).card : ℝ) + ε * (L : ℝ) <
+              ∑ u ∈ Finset.Ico s t, (if Xmin p m U J hJ u ∈ S U then (1 : ℝ) else 0)}
+          ≤ K * Real.exp (-c * (L : ℝ)) := by
+  obtain ⟨C,hC,h⟩ := outside_minimum_occupation_failure_le_exp (N := N) hp₀ hp₁
+  refine ⟨C,hC,?_⟩
+  intro m hmN T ε hT hε
+  obtain ⟨k,hk⟩ := exists_nat_gt T
+  have hk₀ : 1 ≤ k := by
+    by_contra hn
+    have he : k = 0 := by omega
+    rw [he, Nat.cast_zero] at hk
+    linarith
+  obtain ⟨c,hc,hprob⟩ := h m hmN k hk₀ hε
+  obtain ⟨L₀,hL₀⟩ := eventually_atTop.mp hprob
+  let K := Real.exp (c * (L₀ : ℝ))
+  have hK : 1 ≤ K := Real.one_le_exp_iff.mpr (mul_nonneg hc.le (Nat.cast_nonneg _))
+  refine ⟨c,K,hc,Real.exp_pos _,?_⟩
+  intro L hL σ J hJ S hσ htop hS
+  by_cases hlarge : L₀ ≤ L
+  · have hf : ⌊T * (L : ℝ)⌋₊ ≤ k * L := by
+      have hle : (↑⌊T * (L : ℝ)⌋₊ : ℝ) ≤ (↑(k * L) : ℝ) := by
+        rw [Nat.cast_mul]
+        exact (Nat.floor_le (by positivity)).trans
+          (mul_le_mul_of_nonneg_right hk.le (Nat.cast_nonneg _))
+      exact_mod_cast hle
+    refine (measureReal_mono ?_ (measure_ne_top _ _)).trans
+      ((hL₀ L hlarge σ J hJ S hσ htop hS).trans
+        (le_mul_of_one_le_left (Real.exp_pos _).le hK))
+    rintro U ⟨s,t,hs,hst,ht,hcond,hbad⟩
+    exact ⟨s,t,hs,hst,ht.trans (Nat.add_le_add_left hf _),hcond,hbad⟩
+  · refine measureReal_le_one.trans ?_
+    change 1 ≤ Real.exp (c * (L₀ : ℝ)) * Real.exp (-c * (L : ℝ))
+    rw [← Real.exp_add]
+    apply Real.one_le_exp_iff.mpr
+    have hle : (L : ℝ) ≤ (L₀ : ℝ) := by exact_mod_cast (show L ≤ L₀ by omega)
+    linarith only [mul_le_mul_of_nonneg_left hle hc.le]
+
 end GroupOccupation
 
 end GroupFiltration
@@ -1755,3 +1808,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.group_condExp_martIncr
 #print axioms ManuscriptStatements.group_stopped_weighted_jump_failure_le_exp
 #print axioms ManuscriptStatements.outside_minimum_occupation_failure_le_exp
+
+#print axioms ManuscriptStatements.outside_minimum_occupation_all_scales
