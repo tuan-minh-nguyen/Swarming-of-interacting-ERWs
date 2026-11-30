@@ -3107,7 +3107,7 @@ private theorem bounded_reward_tendsto {Ω : Type*} [MeasurableSpace Ω]
   have hνi : Integrable (fun x : ℝ => x) ν := by
     apply Integrable.of_bound measurable_id.aestronglyMeasurable 1
     filter_upwards [hν₀,hν₁] with x hx₀ hx₁
-    simpa only [Real.norm_eq_abs, abs_of_nonneg hx₀] using hx₁
+    simpa only [id_eq, Real.norm_eq_abs, abs_of_nonneg hx₀] using hx₁
   have hmeas (r : ℕ) : Measurable (fun y : ℝ => μ.real {U | y ≤ f r U}) := by
     apply Antitone.measurable
     intro y z hyz
@@ -3189,10 +3189,12 @@ theorem record_reward_average (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     simp [he]
   have hν₀ : ∀ᵐ x ∂ν, 0 ≤ x := by
     rw [ae_iff]
-    exact hνzero (Iio 0) measurableSet_Iio (fun r U h => not_lt_of_ge (h₀ r _) h)
+    simpa only [not_le, Set.Iio] using
+      hνzero (Iio 0) measurableSet_Iio (fun r U h => not_lt_of_ge (h₀ r _) h)
   have hν₁ : ∀ᵐ x ∂ν, x ≤ 1 := by
     rw [ae_iff]
-    exact hνzero (Ioi 1) measurableSet_Ioi (fun r U h => not_lt_of_ge (h₁ r _) h)
+    simpa only [not_le, Set.Ioi] using
+      hνzero (Ioi 1) measurableSet_Ioi (fun r U h => not_lt_of_ge (h₁ r _) h)
   have hprob (y : ℝ) : Tendsto (fun r => (arrayMeasure N).real {U | y ≤ Y r U})
       atTop (nhds (ν.real (Ici y))) := by
     rw [hνapp (Ici y) measurableSet_Ici]
@@ -3216,7 +3218,10 @@ theorem record_reward_average (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
             ∫⁻ U, (A r).indicator (fun U => ENNReal.ofReal (Y r U)) U ∂μ := by
         rw [lintegral_map ENNReal.measurable_ofReal (hY r), lintegral_indicator (hA r)]
       simp_rw [hterm]
-      rw [← lintegral_tsum (fun r => (ENNReal.measurable_ofReal.comp (hY r)).indicator (hA r) |>.aemeasurable)]
+      have hm (r : ℕ) : AEMeasurable ((A r).indicator
+          (fun U => ENNReal.ofReal (Y r U))) μ := by
+        exact ((ENNReal.measurable_ofReal.comp (hY r)).indicator (hA r)).aemeasurable
+      rw [← lintegral_tsum hm]
       apply lintegral_congr
       intro U
       rw [tsum_eq_sum (s := Finset.range (D U))]

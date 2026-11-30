@@ -92,6 +92,45 @@ axioms `propext`, `Classical.choice`, and `Quot.sound`.
 See the [verification report for both theorems](docs/VERIFICATION-94cc7117.md)
 and the [three-export consumer](audit/TwoTheorems.lean).
 
+## Lean and manuscript checks
+
+[![Lean and manuscript checks](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml/badge.svg?branch=main)](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml)
+
+Every push to `main` runs the pinned Lean build, source checks and
+manuscript-statement audit in
+[`audit/ManuscriptStatements.lean`](audit/ManuscriptStatements.lean).
+The audit is distinct from the already verified principal theorems.
+The workflow does not compile the LaTeX manuscript.
+
+### Latest verified checkpoint
+
+- Theorems 1.1 and 1.2: verified; see the
+  [principal theorem certificate](docs/VERIFICATION-94cc7117.md).
+- Manuscript-statement audit: **48 of 49 declarations** passed individual
+  elaboration and axiom checks at
+  [`bc74dcf`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/bc74dcfe86716acc449cd4699d299461e87d97c5)
+  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46357092443)).
+  The complete audit did not pass at that revision.
+- Verified additions include the separated-group estimates, random-set
+  minimum occupation estimate, spatial exponential moments, record-duration
+  second moment, occupation comparison, first-regeneration independence under
+  both laws, and the abstract successive-block independence theorem.
+
+The remaining checks are the general bounded record-reward identity
+(`record_reward_average`), its manuscript Cesàro formulation, and the
+application of successive-block independence to the actual finite
+regeneration paths. The number of audited declarations is not a completion
+percentage for the manuscript. Only a successful build and axiom audit
+certify a new checkpoint.
+
+To replay the manuscript-statement audit after building the Lean libraries:
+
+```bash
+export LEAN_PATH="$(lake env printenv LEAN_PATH)"
+lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
+python3 scripts/check_axioms.py manuscript-statements.log --expect 49
+```
+
 ## Contributors
 
 - [Tuan-Minh Nguyen](https://sites.google.com/site/minhbsu/)
