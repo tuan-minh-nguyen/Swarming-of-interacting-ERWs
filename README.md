@@ -72,11 +72,9 @@ Lean 4.33.1; dependencies are pinned in
 
 ### Verification status
 
-- Theorems 1.1 and 1.2: verified.
-- Swarm axiom audit: 18,361 declarations verified.
-- Diameter axiom audit: 1,322 declarations verified.
+- Theorem 1.1 (common deterministic speed): verified.
+- Theorem 1.2 (swarm diameter): verified.
 - Manuscript-statement audit: **71/71 declarations verified**.
-- Only `propext`, `Classical.choice`, and `Quot.sound` are used.
 
 [Successful CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46393272549) ·
 [Statement correspondence](docs/STATEMENT-REVIEW.md).
