@@ -2,7 +2,7 @@ import Swarm
 import SwarmDiameter
 
 open Filter MeasureTheory Set
-open Swarming.Uniform SwarmRestart
+open Swarming.Uniform SwarmRestart SwarmFresh RawStrictTransport
 open Swarming.Diameter
 open scoped Topology BigOperators ENNReal
 
@@ -460,6 +460,88 @@ theorem extremal_coalescence_max (N : ℕ) [Nonempty (Fin N)]
   have hshift : t-a+a=t := by ring
   simpa only [z,hshift] using he
 
+
+-- Lemma extremal-coalescence, minimum case.
+theorem extremal_coalescence_min (N : ℕ) [Nonempty (Fin N)]
+    (x : Fin N → ℝ → ℝ) (s₀ C T : ℝ) (hC : 0 ≤ C)
+    (hm : FluidMerge.FluidMotionOn x s₀ T)
+    (hp : ∀ s t, s₀ ≤ s → s ≤ t → t ≤ T →
+      (Finset.univ.filter (fun i => x i s = FluidMerge.fluidMin (fun j => x j s))) ⊆
+      (Finset.univ.filter (fun i => x i t = FluidMerge.fluidMin (fun j => x j t))))
+    (hj : ∀ s, s₀ ≤ s →
+      (Finset.univ.filter (fun i => x i s = FluidMerge.fluidMin (fun j => x j s))) ≠ Finset.univ →
+      s + C * FluidMerge.fluidGap (fun i => x i s) < T →
+      ∃ u, s < u ∧ u ≤ s + C * FluidMerge.fluidGap (fun i => x i s) ∧
+        (Finset.univ.filter (fun i => x i s = FluidMerge.fluidMin (fun j => x j s))) ⊂
+        (Finset.univ.filter (fun i => x i u = FluidMerge.fluidMin (fun j => x j u))))
+    (hT : s₀ + FluidMerge.fluidGap (fun i => x i s₀) * ((1+C)^(N-1)-1) < T) :
+    ∀ t, s₀ + FluidMerge.fluidGap (fun i => x i s₀) * ((1+C)^(N-1)-1) ≤ t →
+      t ≤ T → ∀ i j, x i t = x j t := by
+  classical
+  let y : Fin N → ℝ → ℝ := fun i t => t - x i t
+  have hmax (t : ℝ) : FluidMerge.fluidMax (fun i => y i t) =
+      t - FluidMerge.fluidMin (fun i => x i t) := by
+    unfold FluidMerge.fluidMax FluidMerge.fluidMin
+    apply le_antisymm
+    · apply Finset.sup'_le
+      intro i hi
+      exact sub_le_sub_left (Finset.inf'_le (fun j => x j t) hi) t
+    · obtain ⟨i,hi,he⟩ := Finset.exists_mem_eq_inf'
+        (s := (Finset.univ : Finset (Fin N))) Finset.univ_nonempty (fun i => x i t)
+      rw [he]
+      exact Finset.le_sup' (fun i => y i t) hi
+  have hmin (t : ℝ) : FluidMerge.fluidMin (fun i => y i t) =
+      t - FluidMerge.fluidMax (fun i => x i t) := by
+    unfold FluidMerge.fluidMin FluidMerge.fluidMax
+    apply le_antisymm
+    · obtain ⟨i,hi,he⟩ := Finset.exists_mem_eq_sup'
+        (s := (Finset.univ : Finset (Fin N))) Finset.univ_nonempty (fun i => x i t)
+      rw [he]
+      exact Finset.inf'_le (fun i => y i t) hi
+    · apply Finset.le_inf'
+      intro i hi
+      exact sub_le_sub_left (Finset.le_sup' (fun j => x j t) hi) t
+  have hgap (t : ℝ) : FluidMerge.fluidGap (fun i => y i t) =
+      FluidMerge.fluidGap (fun i => x i t) := by
+    unfold FluidMerge.fluidGap
+    rw [hmax,hmin]
+    ring
+  have hlead (t : ℝ) : FluidMerge.leaders (fun i => y i t) =
+      Finset.univ.filter (fun i => x i t = FluidMerge.fluidMin (fun j => x j t)) := by
+    ext i
+    simp only [FluidMerge.mem_leaders, hmax, Finset.mem_filter, Finset.mem_univ, true_and]
+    change t - x i t = t - FluidMerge.fluidMin (fun j => x j t) ↔ _
+    constructor <;> intro h <;> linarith
+  have hmove : FluidMerge.FluidMotionOn y s₀ T := by
+    intro i s t hs hst ht
+    obtain ⟨h₁,h₂⟩ := hm i s t hs hst ht
+    dsimp only [y]
+    constructor <;> linarith
+  have hpersist : FluidJoin.LeaderPersist y s₀ T := by
+    intro s t hs hst ht
+    rw [hlead,hlead]
+    exact hp s t hs hst ht
+  have hjoin : FluidMerge.JoinRuleFrom y s₀ C T := by
+    intro s hs hproper hdeadline
+    rw [hlead] at hproper
+    rw [hgap] at hdeadline
+    obtain ⟨u,hu,hbound,hsub⟩ := hj s hs hproper hdeadline
+    refine ⟨u,hu.le,?_,?_⟩
+    · rw [hgap]
+      exact hbound
+    · rw [hlead,hlead]
+      exact hsub
+  have hTy : s₀ + FluidMerge.fluidGap (fun i => y i s₀) * ((1+C)^(N-1)-1) < T := by
+    rw [hgap]
+    exact hT
+  intro t ht htT i j
+  have hty : s₀ + FluidMerge.fluidGap (fun i => y i s₀) * ((1+C)^(N-1)-1) ≤ t := by
+    rw [hgap]
+    exact ht
+  have he := extremal_coalescence_max N y s₀ C T hC hmove hpersist hjoin hTy t hty htT i j
+  change t - x i t = t - x j t at he
+  linarith
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -488,3 +570,5 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.regeneration_occupation_expectation
 #print axioms ManuscriptStatements.extremal_coalescence_max
+
+#print axioms ManuscriptStatements.extremal_coalescence_min
