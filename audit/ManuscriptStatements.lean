@@ -319,6 +319,48 @@ theorem regeneration_occupation (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
       exact eventually_regeneration_occupation_le_of_record_tails hp₀ hp₁ hm hN
         (β := 3) (by decide) hd hd hA hA hE hW
 
+-- Lemma record-trial: uniform concentration on arbitrary nonnegative intervals.
+theorem record_trial_concentration (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (δ : ℝ) (hδ : 0 < δ) :
+    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ (a : ℤ), 0 ≤ a → ∀ M : ℕ, 1 ≤ M →
+      (arrayMeasure N).real {U |
+        ∃ (A : {A // A ∈ Swarming.Enl.properGroups N}) (u v : ℤ),
+          a ≤ u ∧ u ≤ v ∧ v < a + (M : ℤ) ∧
+          (((Finset.Icc u v).filter
+            (fun y => U ∈ Swarming.Enl.GammaSet p m
+              (Swarming.Enl.mem_properGroups.mp A.2).1 y)).card : ℝ)
+            < (1 - p) ^ ((2 * m - 1) * A.1.card) * ((v - u).toNat + 1 : ℝ)
+              - δ * M} ≤ C * Real.exp (-c * (M : ℝ)) := by
+  classical
+  obtain ⟨c,hc,h⟩ := gamma_trial_concentration hp₀.le hp₁
+    (show 0 < m by omega) N 0 hδ
+  obtain ⟨M₀,hM₀⟩ := eventually_atTop.mp h
+  refine ⟨c,Real.exp (c * (M₀ : ℝ)),hc,Real.exp_pos _,?_⟩
+  intro a ha M hM
+  have hC : 1 ≤ Real.exp (c * (M₀ : ℝ)) :=
+    Real.one_le_exp_iff.mpr (mul_nonneg hc.le (Nat.cast_nonneg _))
+  by_cases hlarge : M₀ ≤ M
+  · let r : ℤ := a + 3 * (M : ℤ)
+    have hr : ((0 + 3) * M : ℤ) ≤ r := by dsimp [r]; omega
+    have hb := hM₀ M hlarge r hr
+    apply le_trans (measureReal_mono ?_ (measure_ne_top _ _))
+      (hb.trans (le_mul_of_one_le_left (Real.exp_pos _).le hC))
+    intro U hU
+    obtain ⟨A,u,v,hu,huv,hv,hbad⟩ := hU
+    have hab : (u,v) ∈ Swarming.Enl.ambFamily r 0 M := by
+      apply Swarming.Enl.mem_ambFamily_iff.mpr
+      refine ⟨?_,huv,?_⟩
+      · simp only [Swarming.Enl.ambLo, r, Nat.cast_mul, Nat.cast_ofNat, zero_add]
+        omega
+      · simp only [Swarming.Enl.ambHi, r, Nat.cast_mul, Nat.cast_ofNat, zero_add]
+        omega
+    exact Set.mem_biUnion (Finset.mem_attach _ A)
+      (Set.mem_biUnion hab hbad)
+  · have hle : (M : ℝ) ≤ (M₀ : ℝ) := by exact_mod_cast (by omega : M ≤ M₀)
+    refine measureReal_le_one.trans ?_
+    rw [← Real.exp_add]
+    exact Real.one_le_exp_iff.mpr (by nlinarith only [mul_le_mul_of_nonneg_left hle hc.le])
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -342,3 +384,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.record_diameter_probability_le_interval
 #print axioms ManuscriptStatements.record_tightness
 #print axioms ManuscriptStatements.regeneration_occupation
+
+#print axioms ManuscriptStatements.record_trial_concentration
