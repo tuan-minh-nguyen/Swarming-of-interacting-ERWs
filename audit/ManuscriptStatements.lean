@@ -1841,8 +1841,12 @@ private theorem summable_weighted_duration_bound {c : ℝ} (hc : 0 < c) :
     _ ≤ (3 * (n : ℝ)) * (n : ℝ) ^ (-3 : ℝ) :=
       mul_le_mul (by linarith) hn (Real.exp_pos _).le (by positivity)
     _ = 3 * (n : ℝ) ^ (-2 : ℝ) := by
-      rw [mul_assoc, ← Real.rpow_one (n : ℝ), ← Real.rpow_add hnpos]
-      norm_num
+      rw [mul_assoc]
+      congr 1
+      calc
+        (n : ℝ) * (n : ℝ) ^ (-3 : ℝ) =
+            (n : ℝ) ^ (1 : ℝ) * (n : ℝ) ^ (-3 : ℝ) := by rw [Real.rpow_one]
+        _ = (n : ℝ) ^ (-2 : ℝ) := by rw [← Real.rpow_add hnpos]; norm_num
 
 -- The square of a natural number as a sum of successive odd integers.
 private theorem sum_odd_ennreal (k : ℕ) :
@@ -1925,8 +1929,10 @@ theorem record_duration_second_moment (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
             intro u hu
             have hlt : (u : ℕ∞) < recordDuration (X U) r := by
               have h := mem_range.mp hu
-              exact (ENat.natCast_lt_natCast.mpr h).trans_le ENat.coe_toNat_le
-            exact (Set.indicator_of_mem (show U ∈ B r u from ⟨mem_range.mp hr,hlt⟩) _).symm
+              exact (ENat.natCast_lt_natCast.mpr h).trans_le (ENat.natCast_toNat_le_self _)
+            change ((2*u+1 : ℕ) : ℝ≥0∞) = (B r u).indicator
+              (fun _ => (((2*u+1 : ℕ) : ℝ≥0∞))) U
+            rw [Set.indicator_of_mem (show U ∈ B r u from ⟨mem_range.mp hr,hlt⟩)]
           _ ≤ _ := ENNReal.sum_le_tsum _
       _ ≤ _ := ENNReal.sum_le_tsum _
   -- Expand both sums by Tonelli's theorem.
@@ -2655,7 +2661,8 @@ theorem correction_at_advance (N m : ℕ) (p ε : ℝ)
           unfold HprevAt
           rw [hrec]
         exact SwarmOcc.J_eq_zero_of hr hb
-      · have hadv : (runMax p m U j (n+1)).toNat = (runMax p m U j n).toNat+1 := by omega
+      · have hadv : (runMax p m U j (n+1)).toNat = (runMax p m U j n).toNat+1 :=
+          le_antisymm hstep (Nat.succ_le_of_lt (lt_of_le_of_ne hmono (Ne.symm hsame)))
         have hx : (trajectory p m U (n+1)).pos i ≤ runMax p m U j n :=
           le_of_not_gt (fun h => he ⟨hadv,h⟩)
         have hr : runMax p m U j n ≤ runMax p m U j (n+1) := by
@@ -2731,7 +2738,9 @@ theorem occupation_comparison (p : ℝ) (m : ℕ) (ε : ℝ)
           (if r (u+1)=r u+1 ∧ runMax p m U j u < X (u+1) then 1 else 0) :=
         Finset.sum_le_sum (fun u _ => correction_at_advance N m p ε hp₀ hp₁ hε U i j u)
       _ = C * ∑ u ∈ S, g (r u) := by
-        rw [Finset.mul_sum, S, Finset.sum_filter]
+        rw [Finset.mul_sum]
+        dsimp only [S]
+        rw [Finset.sum_filter]
         apply Finset.sum_congr rfl
         intro u hu
         split <;> simp_all
