@@ -1,6 +1,7 @@
 import Swarm
 import SwarmDiameter
 import Mathlib.MeasureTheory.Integral.Layercake
+import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 
 open Filter MeasureTheory Set
 open Swarming.Uniform SwarmRestart SwarmFresh RawStrictTransport
@@ -3234,6 +3235,69 @@ theorem record_reward_average (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
   rw [hi] at hlim
   exact hlim
 
+
+-- Lemma record-average: the manuscript's Cesaro identity, in terms of
+-- ordinary expectations, with integrability of the cycle reward.
+theorem record_reward_cesaro (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (f : ℕ → RegenPath.Path N → ℝ) (hf : ∀ r, Measurable (f r))
+    (h₀ : ∀ r X, 0 ≤ f r X) (h₁ : ∀ r X, f r X ≤ 1)
+    (hshift : ∀ {X : RegenPath.Path N} {t d : ℕ}, SwarmChain.pathRec t (d : ℤ) X →
+      ∀ r, f r (SwarmChain.pathRel t (d : ℤ) X) = f (d+r) X) :
+    let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    let D := firstLevel (N := N) p m
+    let F := fun U => ∑ r ∈ Finset.range (D U), f r (posPath p m U)
+    let v := fun r => ∫ U, f r (posPath p m U) ∂arrayMeasure N
+    let a := (∫ U, F U ∂μ) / (∫ U, (D U : ℝ) ∂μ)
+    Integrable F μ ∧
+      Tendsto (fun R : ℕ => (R : ℝ)⁻¹ * ∑ r ∈ Finset.range R, v r)
+        atTop (nhds a) ∧ a ≤ limsup v atTop := by
+  dsimp only
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let D := firstLevel (N := N) p m
+  let Y (r : ℕ) (U : Array N) := f r (posPath p m U)
+  let F (U : Array N) := ∑ r ∈ Finset.range (D U), Y r U
+  let v (r : ℕ) := ∫ U, Y r U ∂arrayMeasure N
+  let a := (∫ U, F U ∂μ) / (∫ U, (D U : ℝ) ∂μ)
+  have hD : Measurable D := measurable_firstLevel p m
+  have hY (r : ℕ) : Measurable (Y r) := (hf r).comp (measurable_posPath p m N)
+  have hF : Measurable F := by
+    let G : Array N × ℕ → ℝ := fun q => ∑ r ∈ Finset.range q.2, Y r q.1
+    have hG : Measurable G := measurable_from_prod_countable_left fun k =>
+      Finset.measurable_sum (Finset.range k) (fun r _ => hY r)
+    exact hG.comp (measurable_id.prodMk hD)
+  have hF₀ (U : Array N) : 0 ≤ F U :=
+    Finset.sum_nonneg (fun r _ => h₀ r _)
+  have hF₁ (U : Array N) : F U ≤ (D U : ℝ) := by
+    calc
+      F U ≤ ∑ r ∈ Finset.range (D U), (1 : ℝ) :=
+        Finset.sum_le_sum (fun r _ => h₁ r _)
+      _ = (D U : ℝ) := by simp
+  have hiD : Integrable (fun U => (D U : ℝ)) μ :=
+    (regeneration_basic N m p hN hm hp₀ hp₁).2.2.2.1
+  have hiF : Integrable F μ := hiD.mono' hF.aestronglyMeasurable
+    (Eventually.of_forall fun U => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (hF₀ U)]
+      exact hF₁ U)
+  have hDint : (∫ U, (D U : ℝ) ∂μ) =
+      (∫⁻ U, (D U : ℝ≥0∞) ∂μ).toReal := by
+    rw [integral_eq_lintegral_of_nonneg_ae
+      (Eventually.of_forall (fun U => Nat.cast_nonneg (α := ℝ) (D U)))
+      hiD.aestronglyMeasurable]
+    congr 1
+    exact lintegral_congr fun U => ENNReal.ofReal_natCast (D U)
+  have hFint : (∫ U, F U ∂μ) =
+      (∫⁻ U, ∑ r ∈ Finset.range (D U), ENNReal.ofReal (Y r U) ∂μ).toReal := by
+    rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall hF₀)
+      hF.aestronglyMeasurable]
+    congr 1
+    exact lintegral_congr fun U => ENNReal.ofReal_sum_of_nonneg (fun r _ => h₀ r _)
+  have hlim : Tendsto v atTop (nhds a) := by
+    dsimp only [a]
+    rw [hDint,hFint]
+    exact record_reward_average N m p hN hm hp₀ hp₁ f hf h₀ h₁ hshift
+  exact ⟨hiF, hlim.cesaro, (hlim.limsup_eq).ge⟩
+
 end GeneralRecordAverage
 
 
@@ -3616,3 +3680,5 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.regeneration_path_factor
 #print axioms ManuscriptStatements.actual_regeneration_paths_iid
+
+#print axioms ManuscriptStatements.record_reward_cesaro
