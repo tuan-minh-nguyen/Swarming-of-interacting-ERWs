@@ -2748,6 +2748,187 @@ theorem occupation_comparison (p : ℝ) (m : ℕ) (ε : ℝ)
 
 end OccupationComparison
 
+
+section BilateralMoment
+
+open Swarming Swarming.Model Swarming.Trajectory SwarmMarks
+
+def backwardBlocks {N : ℕ} (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N) :
+    ℕ → Fin (m - 1) → ℝ :=
+  fun x k => U (j, (z + 1 - (x : ℤ)), k.1 + 1)
+
+/-- The actual site-mark sequence on nonnegative sites. -/
+def backwardMarks {N : ℕ} (p : ℝ) (m : ℕ) (U : Array N) (j : Fin N) : ℕ → Bool :=
+  fun x => decide (SiteMark p m U j (z + 1 - (x : ℤ)))
+
+lemma backwardMark_iff_blocks {N : ℕ} (p : ℝ) (m : ℕ) (U : Array N) (j : Fin N)
+    (x : ℕ) :
+    SiteMark p m U j (z + 1 - (x : ℤ)) ↔ ∀ k : Fin (m - 1), p < backwardBlocks m z U j x k := by
+  constructor
+  · intro h k
+    exact h (k.1 + 1) (Finset.mem_Icc.mpr ⟨by omega, by omega⟩)
+  · intro h k hk
+    have hk' := Finset.mem_Icc.mp hk
+    let l : Fin (m - 1) := ⟨k - 1, by omega⟩
+    have hl := h l
+    have hkl : l.1 + 1 = k := by dsimp [l]; omega
+    simpa only [backwardBlocks, hkl] using hl
+
+@[simp] lemma backwardMarks_eq_markB {N : ℕ} (p : ℝ) (m : ℕ) (U : Array N)
+    (j : Fin N) (x : ℕ) :
+    backwardMarks p m z U j x = SwarmMarks.markB (m - 1) p (backwardBlocks m z U j x) := by
+  simp only [backwardMarks, SwarmMarks.markB, backwardMark_iff_blocks]
+
+lemma measurable_backwardBlocks {N : ℕ} (m : ℕ) (z : ℤ) (j : Fin N) :
+    Measurable (fun U : Array N => backwardBlocks m z U j) := by
+  apply measurable_pi_lambda
+  intro x
+  apply measurable_pi_lambda
+  intro k
+  exact measurable_pi_apply _
+
+lemma measurePreserving_backwardBlocks {N : ℕ} (m : ℕ) (z : ℤ) (j : Fin N) :
+    MeasurePreserving (fun U : Array N => backwardBlocks m z U j) (arrayMeasure N)
+      (Measure.infinitePi fun _ : ℕ => SwarmMarks.blockMeasure (m - 1)) := by
+  let f : (Σ _ : ℕ, Fin (m - 1)) → Fin N × ℤ × ℕ :=
+    fun c => (j, (z + 1 - (c.1 : ℤ)), c.2.1 + 1)
+  have hf : Function.Injective f := by
+    rintro ⟨x, k⟩ ⟨y, l⟩ h
+    simp_all [f, Prod.ext_iff, Fin.ext_iff]
+  have hflat := Measure.map_infinitePi_infinitePi_of_inj
+    (P := fun _ : Fin N × ℤ × ℕ => uniform01) hf
+  have hcurry := Measure.infinitePi_map_piCurry
+    (fun (_ : ℕ) (_ : Fin (m - 1)) => uniform01)
+  simp only [Measure.infinitePi_eq_pi] at hcurry
+  have hflatm : Measurable (fun (U : Array N) (c : Σ _ : ℕ, Fin (m - 1)) => U (f c)) :=
+    measurable_pi_lambda _ fun c => measurable_pi_apply (f c)
+  refine ⟨measurable_backwardBlocks m z j, ?_⟩
+  calc
+    Measure.map (fun U : Array N => backwardBlocks m z U j) (arrayMeasure N) =
+        Measure.map (MeasurableEquiv.piCurry (fun (_ : ℕ) (_ : Fin (m - 1)) => ℝ))
+          (Measure.map (fun (U : Array N) (c : Σ _ : ℕ, Fin (m - 1)) => U (f c))
+            (arrayMeasure N)) := by
+      rw [Measure.map_map (MeasurableEquiv.piCurry _).measurable hflatm]
+      rfl
+    _ = Measure.map (MeasurableEquiv.piCurry (fun (_ : ℕ) (_ : Fin (m - 1)) => ℝ))
+          (Measure.infinitePi fun _ : (Σ _ : ℕ, Fin (m - 1)) => uniform01) :=
+      congrArg _ hflat
+    _ = _ := hcurry
+
+
+
+theorem measurePreserving_backwardMarks {N : ℕ} {p : ℝ} (hp0 : 0 < p) (hp1 : p < 1)
+    (m : ℕ) (z : ℤ) (j : Fin N) :
+    MeasurePreserving (fun U : Array N => backwardMarks p m z U j) (arrayMeasure N)
+      (SwarmMarks.markMeasure
+        (SwarmMarks.boolMeasure ((1 - p) ^ (m - 1)))) := by
+  have h := (SwarmLogRatio.measurePreserving_markTransform (m := m) hp0 hp1).comp
+    (measurePreserving_backwardBlocks m z j)
+  have heq : (fun U : Array N => backwardMarks p m z U j) =
+      (fun U : Array N => (fun (ω : ℕ → Fin (m - 1) → ℝ) (x : ℕ) =>
+        SwarmMarks.markB (m - 1) p (ω x)) (backwardBlocks m z U j)) := by
+    funext U x
+    exact backwardMarks_eq_markB p m U j x
+  rw [heq]
+  exact h
+
+
+
+-- The backward potential at integer z: 2 G - 1, with the marks read
+-- in the order z,z-1,z-2,... (G starts at index 1).
+noncomputable def hstar (p : ℝ) (m : ℕ) {N : ℕ} (U : Array N) (j : Fin N)
+    (z : ℤ) : ℝ :=
+  2 * Gsup p (backwardMarks p m z U j) 0 - 1
+
+theorem backward_truncation_formula (p : ℝ) (ω : ℕ → Bool) (n x : ℕ) :
+    Gtrunc p ω n x = 1 + ∑ l ∈ Finset.range n,
+      ∏ k ∈ Finset.range (l+1), rhoOf p (ω (x+k)) := by
+  induction n generalizing x with
+  | zero => simp [Gtrunc]
+  | succ n ih =>
+      rw [Gtrunc_succ, ih]
+      have he (l : ℕ) :
+          (∏ k ∈ Finset.range (l+1+1), rhoOf p (ω (x+k))) =
+            rhoOf p (ω x) * ∏ k ∈ Finset.range (l+1), rhoOf p (ω (x+1+k)) := by
+        rw [Finset.prod_range_succ']
+        simp only [Nat.add_zero]
+        rw [mul_comm]
+        congr 1
+        apply Finset.prod_congr rfl
+        intro k hk
+        congr 2
+        omega
+      rw [Finset.sum_range_succ']
+      simp only [he, Finset.prod_range_one, Nat.add_zero, ← Finset.mul_sum]
+      ring
+
+-- The finite backward sums are the truncations of the manuscript's series.
+theorem hstar_truncation (N m : ℕ) (p : ℝ) (hp : 0 < p) (hp' : p < 1)
+    (U : Array N) (j : Fin N) (z : ℤ) (n : ℕ) :
+    2 * Gtrunc p (backwardMarks p m z U j) n 1 - 1 =
+      1 + 2 * ∑ l ∈ Finset.range n, ∏ k ∈ Finset.range (l+1),
+        (1 - omegaAt p m U j (z-(k : ℤ))) / omegaAt p m U j (z-(k : ℤ)) := by
+  rw [backward_truncation_formula]
+  have he (k : ℕ) : rhoOf p (backwardMarks p m z U j (1+k)) =
+      (1 - omegaAt p m U j (z-(k : ℤ))) / omegaAt p m U j (z-(k : ℤ)) := by
+    have h : z + 1 - ((1+k : ℕ) : ℤ) = z-(k : ℤ) := by push_cast; ring
+    unfold backwardMarks
+    rw [h]
+    by_cases hmark : SiteMark p m U j (z-(k : ℤ))
+    · simp [omegaAt, hmark, rhoOf]
+    · simp [omegaAt, hmark, rhoOf]
+  simp only [he]
+  ring
+
+-- Proposition spatial, with constants chosen before N.
+theorem spatial_bilateral_exponential_moment (p : ℝ) (m : ℕ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) :
+    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ (N : ℕ) (j : Fin N) (z : ℤ),
+      (∀ᵐ U ∂arrayMeasure N,
+        BddAbove (Set.range fun n => Gtrunc p (backwardMarks p m z U j) n 1)) ∧
+      (∫⁻ U, ENNReal.ofReal (Real.exp (c * hstar p m U j z)) ∂arrayMeasure N)
+        ≤ ENNReal.ofReal C := by
+  let q := (1-p)^(m-1)
+  have hq₀ : 0 < q := pow_pos (by linarith) _
+  have hq₁ : q < 1 := pow_lt_one₀ (by linarith) (by linarith) (by omega)
+  obtain ⟨θ,hθ,hθ₁⟩ := exists_theta_paper hp₀ hp₁ hm
+  let γ := (1-q)*Real.exp (2*θ)+q*((1-p)/p)*Real.exp (θ/p)
+  have hγ₀ : 0 < γ := by dsimp [γ]; positivity
+  have hγ₁ : γ < 1 := hθ₁
+  let C := momConst p q θ γ * momConst p q θ γ
+  refine ⟨θ/2,C,by positivity,?_ ,?_⟩
+  · dsimp only [C]
+    have h := momConst_nonneg hp₀ hp₁ hq₀.le hγ₁
+    have h' : 0 < momConst p q θ γ := by
+      unfold momConst
+      have hnon : 0 ≤ q * Real.exp (θ/p) * (1-(1-p)/p) / (1-γ) := by
+        have hr := rho_lt_one hp₀ hp₁
+        positivity
+      linarith [Real.exp_pos (3*θ)]
+    positivity
+  intro N j z
+  have hp : 0 < p := by linarith
+  let P := markMeasure (boolMeasure q)
+  have hmap := measurePreserving_backwardMarks hp hp₁ m z j
+  refine ⟨?_,?_⟩
+  · exact hmap.quasiMeasurePreserving.ae
+      ((bddAbove_range_Gtrunc_ae hp₀ hp₁ hq₀.le hq₁.le hθ hγ₀ hγ₁
+        (show (1-q)*Real.exp (2*θ)+q*((1-p)/p)*Real.exp (θ/p) ≤ γ from le_rfl)).mono
+        (fun ω hω => hω 0))
+  · have hmeas : Measurable (fun ω : ℕ → Bool =>
+        ENNReal.ofReal (Real.exp ((θ/2)*(2*Gsup p ω 0-1)))) :=
+      ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp
+        (measurable_const.mul ((measurable_const.mul (measurable_Gsup p 0)).sub measurable_const)))
+    change (∫⁻ U, ENNReal.ofReal (Real.exp ((θ/2)*(2*Gsup p (backwardMarks p m z U j) 0-1))) ∂arrayMeasure N) ≤ _
+    rw [hmap.lintegral_comp hmeas]
+    refine (lintegral_mono (fun ω => ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr ?_))).trans
+      (lintegral_exp_hofGsup_le hp₀ hp₁ hq₀.le hq₁.le hθ hγ₀ hγ₁
+        (show (1-q)*Real.exp (2*θ)+q*((1-p)/p)*Real.exp (θ/p) ≤ γ from le_rfl) 0)
+    have hh := one_le_hof hp₀.le hp₁ ω 0
+    nlinarith
+
+end BilateralMoment
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -2816,3 +2997,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.separated_group_enlarged_drift
 
 #print axioms ManuscriptStatements.occupation_comparison
+
+#print axioms ManuscriptStatements.hstar_truncation
+#print axioms ManuscriptStatements.spatial_bilateral_exponential_moment
