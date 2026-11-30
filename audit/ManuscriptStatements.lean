@@ -125,6 +125,76 @@ theorem record_uniform_tightness (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
         (posPath p m U)} ≤ ε :=
   record_diameter_tight hp₀ hp₁ hm hN hε
 
+-- A deterministic consequence of pointwise sublinear growth.
+private theorem uniform_sublinear (f : ℕ → ℝ)
+    (hf : Tendsto (fun n : ℕ => f n / (n : ℝ)) atTop (nhds 0)) :
+    ∀ ε : ℝ, 0 < ε → ∀ᶠ n : ℕ in atTop, ∀ t ≤ n, f t ≤ ε * (n : ℝ) := by
+  intro ε hε
+  have he : ∀ᶠ t : ℕ in atTop, f t / (t : ℝ) < ε :=
+    (tendsto_order.mp hf).2 ε hε
+  obtain ⟨K, hK⟩ := eventually_atTop.mp he
+  let B : ℝ := ∑ t ∈ Finset.range (K + 1), |f t|
+  have hB : Tendsto (fun n : ℕ => ε * (n : ℝ)) atTop atTop :=
+    Tendsto.const_mul_atTop hε tendsto_natCast_atTop_atTop
+  filter_upwards [hB.eventually (eventually_ge_atTop B)] with n hn
+  intro t ht
+  by_cases hsmall : t ≤ K
+  · have hb : |f t| ≤ B :=
+      Finset.single_le_sum (fun j _ => abs_nonneg (f j))
+        (Finset.mem_range.mpr (Nat.lt_succ_of_le hsmall))
+    exact (le_abs_self _).trans (hb.trans hn)
+  · have htpos : (0 : ℝ) < (t : ℝ) := by exact_mod_cast (show 0 < t by omega)
+    have hft := (div_lt_iff₀ htpos).mp (hK t (by omega))
+    exact hft.le.trans (mul_le_mul_of_nonneg_left (by exact_mod_cast ht) hε.le)
+
+-- Proposition transience, including the maximum drawdown estimate.
+theorem transience (N m : ℕ) (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (i : Fin N) :
+    ∀ᵐ U ∂arrayMeasure N,
+      Tendsto (fun n => (Swarming.Trajectory.trajectory p m U n).pos i) atTop atTop ∧
+      ∀ ε : ℝ, 0 < ε → ∀ᶠ n : ℕ in atTop, ∀ t ≤ n,
+        (SwarmSpeed.runMax (fun k => (Swarming.Trajectory.trajectory p m U k).pos i) t : ℝ) -
+          ((Swarming.Trajectory.trajectory p m U t).pos i : ℝ) ≤ ε * (n : ℝ) := by
+  filter_upwards [transience_to_right N m p hN hm hp₀ hp₁ i,
+    SwarmHosc.trajectory_hosc hp₀ hp₁ m N] with U htr hosc
+  exact ⟨htr, uniform_sublinear _ (hosc i)⟩
+
+-- Lemma record-tightness: duration and interval exceedance estimates.
+theorem record_interval_tails (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let γ : ℝ := if m < N then 1 else 1 / 3
+    ∃ C c : ℝ, 0 < C ∧ 0 < c ∧
+      (∀ᶠ x : ℝ in atTop, limsup (fun r => (arrayMeasure N).real
+        {U | recordIntervalExceeds (posPath p m U) r x}) atTop ≤ C * Real.exp (-c * x ^ γ)) ∧
+      (∀ᶠ u : ℕ in atTop, limsup (fun r => (arrayMeasure N).real
+        {U | (u : ℕ∞) < recordDuration (posPath p m U) r}) atTop ≤
+        C * Real.exp (-c * (u : ℝ) ^ γ)) := by
+  dsimp only
+  by_cases h : m < N
+  · rw [if_pos h]
+    obtain ⟨B,T,C₀,L₀,hB,hT,_,_,K,c,hK,hc,hblock⟩ :=
+      record_linear_block_failure_le (N := N) hp₀ hp₁ hm h
+    obtain ⟨A,d,hA,hd,hE,hW⟩ :=
+      record_interval_tails_le_of_block hp₀ hp₁ hm hN hB hT hK.le hc
+        (γ := 1) (by norm_num) (by simpa only [Real.rpow_one] using hblock)
+    refine ⟨A+1,d,by linarith,hd,?_,?_⟩
+    · filter_upwards [hE] with x hx
+      exact hx.trans (mul_le_mul_of_nonneg_right (by linarith) (Real.exp_pos _).le)
+    · filter_upwards [hW] with u hu
+      exact hu.trans (mul_le_mul_of_nonneg_right (by linarith) (Real.exp_pos _).le)
+  · rw [if_neg h]
+    obtain ⟨B,T,C₀,L₀,hB,hT,_,_,K,c,hK,hc,hblock⟩ :=
+      record_cubic_block_failure_le (N := N) hp₀ hp₁ hm hN
+    obtain ⟨A,d,hA,hd,hE,hW⟩ :=
+      record_interval_tails_le_of_block hp₀ hp₁ hm hN hB hT hK.le hc
+        (γ := 1/3) (by norm_num) hblock
+    refine ⟨A+1,d,by linarith,hd,?_,?_⟩
+    · filter_upwards [hE] with x hx
+      exact hx.trans (mul_le_mul_of_nonneg_right (by linarith) (Real.exp_pos _).le)
+    · filter_upwards [hW] with u hu
+      exact hu.trans (mul_le_mul_of_nonneg_right (by linarith) (Real.exp_pos _).le)
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -138,3 +208,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.sublinear_diameter
 #print axioms ManuscriptStatements.transience_to_right
 #print axioms ManuscriptStatements.record_uniform_tightness
+
+#print axioms ManuscriptStatements.transience
+#print axioms ManuscriptStatements.record_interval_tails
