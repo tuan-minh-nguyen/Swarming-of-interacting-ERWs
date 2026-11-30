@@ -65,16 +65,38 @@ Its proof covers all three parameter regimes.
 
 ## Verification
 
+[![Lean and manuscript checks](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml/badge.svg?branch=main)](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml)
+
 The project uses Lean 4.33.1 with dependencies pinned in
 [lean-toolchain](lean-toolchain) and [lake-manifest.json](lake-manifest.json).
-Restore the dependency cache and verify Theorem 1.1 with:
+The [GitHub Actions workflow](.github/workflows/diameter-checks.yml) checks
+the Lean proofs and manuscript statements on every push to `main`.
+Only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound`
+are permitted.
+
+### Verification status
+
+- Theorems 1.1 and 1.2: verified ([verification report](docs/VERIFICATION-94cc7117.md)).
+- Diameter audit: 1,322 declarations verified.
+- Manuscript-statement audit: **56 of 56 declarations verified** at
+  [`9a656ec`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/9a656ec02c581f6f828d011bf7684e6b7a6ab8bf)
+  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365671713)).
+  The expanded 60-declaration audit awaits verification.
+
+The [statement-by-statement review](docs/STATEMENT-REVIEW.md) records the
+correspondence with the manuscript and the remaining checks.
+The workflow does not compile the LaTeX manuscript.
+
+### Reproducing the checks
+
+Restore the dependency cache and verify Theorem 1.1:
 
 ```bash
 lake exe cache get
 bash scripts/verify.sh
 ```
 
-Verify the diameter theorem and its independent supporting results with:
+Verify Theorem 1.2 and its supporting results:
 
 ```bash
 python3 scripts/check_diameter_statement.py
@@ -85,47 +107,9 @@ lean -j1 -t0 audit/SwarmRenewal.lean
 lean -j1 -t0 -M 8000 audit/TwoTheorems.lean
 ```
 
-The [GitHub Actions workflow](.github/workflows/diameter-checks.yml) specifies
-the diameter build and audit stages. The checks permit only the foundational
-axioms `propext`, `Classical.choice`, and `Quot.sound`.
-
-See the [verification report for both theorems](docs/VERIFICATION-94cc7117.md)
-and the [three-export consumer](audit/TwoTheorems.lean).
-
-## Lean and manuscript checks
-
-[![Lean and manuscript checks](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml/badge.svg?branch=main)](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/diameter-checks.yml)
-
-Every push to `main` runs the pinned Lean build, source checks and
-manuscript-statement audit in
-[`audit/ManuscriptStatements.lean`](audit/ManuscriptStatements.lean).
-The audit is distinct from the already verified principal theorems.
-The workflow does not compile the LaTeX manuscript.
-
-### Latest verified checkpoint
-
-- Theorems 1.1 and 1.2: verified; see the
-  [principal theorem certificate](docs/VERIFICATION-94cc7117.md).
-- Manuscript-statement audit: **56 of 56 declarations** passed elaboration
-  and axiom checks at
-  [`9a656ec`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/9a656ec02c581f6f828d011bf7684e6b7a6ab8bf)
-  ([successful CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365671713)).
-  Both workflow jobs passed, including the 1,322-declaration diameter audit.
-- This checkpoint verifies the full ballistic inequality, regeneration
-  occupation integrability, real record-duration second moment and joint
-  uniform spatial exponential moment bounds. The current audit contains
-  60 declarations; ordinary spatial expectations, backward series
-  convergence and the two stopped conditional trial formulations await verification.
-
-See the [statement-by-statement review](docs/STATEMENT-REVIEW.md) for the
-scope of the checks and the remaining formulation checks. The number of
-audited declarations is not a completion percentage for the manuscript.
-Only a successful build and axiom audit certify a new checkpoint.
-
-To replay the manuscript-statement audit after building the Lean libraries:
+Verify the [manuscript statements](audit/ManuscriptStatements.lean):
 
 ```bash
-export LEAN_PATH="$(lake env printenv LEAN_PATH)"
 lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
 python3 scripts/check_axioms.py manuscript-statements.log --expect 60
 ```
