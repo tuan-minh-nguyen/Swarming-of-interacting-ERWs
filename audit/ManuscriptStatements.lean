@@ -3551,6 +3551,7 @@ theorem regeneration_path_factor (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     constructor
     · intro h
       obtain ⟨q,hq⟩ := Set.mem_iUnion.mp h
+      change regenerationPathBlock (posPath p m U) ∈ A
       rw [regenerationPathBlock_eq_on_cell p m hN₀ q hq.1]
       exact hq.2
     · intro h
@@ -3559,6 +3560,7 @@ theorem regeneration_path_factor (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
         exact hU
       obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hx
       refine Set.mem_iUnion.mpr ⟨q,hq,?_⟩
+      change regenerationPathBlock (posPath p m U) ∈ A at h
       rw [regenerationPathBlock_eq_on_cell p m hN₀ q hq] at h
       exact h
   have hR (U : Array N) : R (X U) = firstFutureZ p m U := by
