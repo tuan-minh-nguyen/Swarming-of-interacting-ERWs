@@ -1015,6 +1015,7 @@ theorem stopped_weighted_jump_failure_le_exp
       _ ≤ _ := hLp
 
 
+set_option maxHeartbeats 2000000 in
 theorem stopped_minimum_occupation_failure_le_exp
     {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) {m : ℕ} (hmN : m < N) :
     ∃ C : ℝ, 0 < C ∧ ∀ T : ℕ, 1 ≤ T → ∀ {ε : ℝ}, 0 < ε →
@@ -1124,16 +1125,23 @@ theorem readMeas_le (A : Set (Fin N × ℤ × ℕ)) :
   unfold readMeas
   exact iSup_le fun c => iSup_le fun _ => (measurable_pi_apply c).comap_le
 
+theorem comap_le_readMeas (A : Set (Fin N × ℤ × ℕ)) (c : Fin N × ℤ × ℕ) (hc : c ∈ A) :
+    MeasurableSpace.comap (fun U : Array N => U c) (inferInstance : MeasurableSpace ℝ) ≤ readMeas A := by
+  unfold readMeas
+  refine le_iSup_of_le c ?_
+  exact le_iSup (fun _ : c ∈ A => MeasurableSpace.comap (fun U : Array N => U c)
+    (inferInstance : MeasurableSpace ℝ)) hc
+
 theorem readMeas_mono {A B : Set (Fin N × ℤ × ℕ)} (h : A ⊆ B) :
     readMeas A ≤ readMeas B := by
   unfold readMeas
-  exact iSup_le fun c => iSup_le fun hc => le_iSup_of_le c (le_iSup _ (h hc))
+  exact iSup_le fun c => iSup_le fun hc => comap_le_readMeas B c (h hc)
 
 theorem cylAt_le_readMeas (S : Finset (Fin N × ℤ × ℕ))
     (A : Set (Fin N × ℤ × ℕ)) (h : (S : Set _) ⊆ A) :
     cylAt S ≤ readMeas A := by
   rw [cylAt, MeasurableSpace.comap_process_pi]
-  exact iSup_le fun c => le_iSup_of_le c.1 (le_iSup _ (h c.2))
+  exact iSup_le fun c => comap_le_readMeas A c.1 (h c.2)
 
 def outsideReads (J : Finset (Fin N)) : Set (Fin N × ℤ × ℕ) :=
   {c | c.1 ∉ J}
@@ -1223,7 +1231,7 @@ theorem group_measure_right_piece (J : Finset (Fin N)) (p : ℝ)
   let I := Set.Iic (alphaOf p m n γ i)
   have hI : MeasurableSet[readMeas ({c} : Set (Fin N × ℤ × ℕ))]
       ((fun U : Array N => U c) ⁻¹' I) := by
-    apply le_iSup_of_le c (le_iSup _ (Set.mem_singleton c))
+    apply comap_le_readMeas {c} c (Set.mem_singleton c) _
     exact MeasurableSpace.measurableSet_comap.2 ⟨I,measurableSet_Iic,rfl⟩
   have hEq : prefAgree p m γ ∩ B ∩ StepCross.stepUp p m n i =
       (prefAgree p m γ ∩ B) ∩ ((fun U : Array N => U c) ⁻¹' I) := by
@@ -1363,7 +1371,7 @@ theorem group_condExp_stepUp (J : Finset (Fin N)) (p : ℝ) (hp0 : 1 / 2 < p) (h
   refine (ae_eq_condExp_of_forall_setIntegral_eq hle hind_int ?_ ?_ hα_ae).symm
   · intro s hs hfin
     have hα_amb : Measurable (alphaFun (N := N) p m n i) :=
-      fun t ht => hle _ (measurable_alphaFun_enl p m n i ht)
+      fun t ht => hle _ (hαmeas ht)
     exact ((integrable_const (1 : ℝ)).mono' hα_amb.aestronglyMeasurable
       (Filter.Eventually.of_forall fun U => by
         rw [Real.norm_eq_abs, abs_of_nonneg ((alphaFun_mem_Icc hp0 hp1 m n i U).1)]
@@ -1449,7 +1457,7 @@ theorem group_condExp_inc (J : Finset (Fin N)) (p : ℝ) (hp0 : 1 / 2 < p) (hp1 
           ring)
 
 
-theorem group_condExp_martIncr (J : Finset (Fin N)) {p : ℝ} (hp0 : (1 : ℝ) / 2 < p) (hp1 : p < 1)
+theorem group_condExp_martIncr [Nonempty (Fin N)] (J : Finset (Fin N)) {p : ℝ} (hp0 : (1 : ℝ) / 2 < p) (hp1 : p < 1)
     (m n : ℕ) (i : Fin N) (hi : i ∈ J) :
     (arrayMeasure N)[ExcOcc.martIncr p m n i | groupFilt J p m n] =ᵐ[arrayMeasure N] 0 := by
   classical
@@ -1535,7 +1543,7 @@ theorem group_stopped_weighted_jump_failure_le_exp
       by_cases hiJ : i ∈ J
       · have hi : Integrable (ExcOcc.martIncr p m n i) P :=
           Integrable.of_bound (((ExcOcc.stronglyMeasurable_martIncr p m n i).measurable).mono
-            (F.le _) le_rfl).aestronglyMeasurable 2
+            ((Swarming.Enl.enlFilt (N := N) p m).le _) le_rfl).aestronglyMeasurable 2
             (Filter.Eventually.of_forall (fun U => by
               simpa only [Real.norm_eq_abs] using ExcOcc.martIncr_abs_le hp₀ hp₁ m n i U))
         have he := condExp_mul_of_stronglyMeasurable_left (hf n i).stronglyMeasurable
@@ -1595,6 +1603,7 @@ theorem group_stopped_weighted_jump_failure_le_exp
 
 
 
+set_option maxHeartbeats 2000000 in
 theorem outside_minimum_occupation_failure_le_exp
     {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) {m : ℕ} (hmN : m < N) :
     ∃ C : ℝ, 0 < C ∧ ∀ T : ℕ, 1 ≤ T → ∀ {ε : ℝ}, 0 < ε →
