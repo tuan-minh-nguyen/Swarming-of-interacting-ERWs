@@ -231,6 +231,94 @@ theorem record_trial_slice (N m : ℕ) (p : ℝ) (hp₀ : 1 / 2 < p)
       arrayMeasure N (H ∩ Swarming.Enl.GammaSet p m hA y) :=
   Swarming.Enl.GammaSet_cond_mass p hp₀.le hp₁ m A hA hy n hH
 
+-- The initial diameter is bounded by the maximum within a record interval.
+theorem record_diameter_probability_le_interval (N m : ℕ) [Nonempty (Fin N)]
+    (p : ℝ) (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (r : ℕ) (x : ℝ) :
+    (arrayMeasure N).real {U | x < pathDiameter (recordTime (posPath p m U) r).toNat
+      (posPath p m U)} ≤
+      (arrayMeasure N).real {U | recordIntervalExceeds (posPath p m U) r x} := by
+  have hcover : ∀ᵐ U ∂arrayMeasure N,
+      x < pathDiameter (recordTime (posPath p m U) r).toNat (posPath p m U) →
+        recordIntervalExceeds (posPath p m U) r x := by
+    filter_upwards [ClockFibre.ae_mem_reachAll (N := N) hp₀ hp₁ hm hN] with U hU hx
+    have h₀ := recordTime_posPath_eq_of_mem_reachAll hU r
+    have h₁ := recordTime_posPath_eq_of_mem_reachAll hU (r + 1)
+    have hf : recordTime (posPath p m U) (r + 1) ≠ ⊤ := by
+      rw [h₁]
+      exact ENat.natCast_ne_top _
+    have hlt := recordTime_lt_of_lt (posPath_zero p m U) (posPath_step p m U)
+      (Nat.lt_succ_self r) hf
+    refine ⟨(recordTime (posPath p m U) r).toNat, ?_, ?_, hx.le⟩
+    · rw [h₀, ENat.toNat_natCast]
+    · rw [h₀, ENat.toNat_natCast]
+      rwa [h₀] at hlt
+  exact ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono_ae hcover)
+
+-- The three assertions of Lemma record-tightness, in threshold form.
+theorem record_tightness (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let γ : ℝ := if m < N then 1 else 1 / 3
+    ∃ C c : ℝ, 0 < C ∧ 0 < c ∧
+      (∀ᶠ x : ℝ in atTop, limsup (fun r => (arrayMeasure N).real
+        {U | x < pathDiameter (recordTime (posPath p m U) r).toNat (posPath p m U)})
+          atTop ≤ C * Real.exp (-c * x ^ γ)) ∧
+      (∀ᶠ u : ℕ in atTop, limsup (fun r => (arrayMeasure N).real
+        {U | (u : ℕ∞) < recordDuration (posPath p m U) r}) atTop ≤
+          C * Real.exp (-c * (u : ℝ) ^ γ)) ∧
+      (∀ ε : ℝ, 0 < ε → ∃ K : ℕ, ∀ r : ℕ, (arrayMeasure N).real
+        {U | (K : ℝ) < pathDiameter (recordTime (posPath p m U) r).toNat (posPath p m U)} ≤ ε) := by
+  obtain ⟨C,c,hC,hc,hE,hW⟩ := record_interval_tails N m p hN hm hp₀ hp₁
+  refine ⟨C,c,hC,hc,?_,hW,fun ε hε => record_uniform_tightness N m p hN hm hp₀ hp₁ ε hε⟩
+  filter_upwards [hE] with x hx
+  refine le_trans (limsup_le_limsup (Eventually.of_forall
+    (fun r => record_diameter_probability_le_interval N m p hN hm hp₀ hp₁ r x))
+    (isCoboundedUnder_le_of_le atTop (fun _ => measureReal_nonneg))
+    ⟨1, eventually_map.mpr (Eventually.of_forall fun _ => measureReal_le_one)⟩) hx
+
+-- Proposition max-occupation in its equivalent sum of probabilities formulation.
+theorem regeneration_occupation (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let β : ℕ := if N = 2 then 2 else if m < N then 1 else 3
+    ∃ c : ℝ, 0 < c ∧ ∀ᶠ x : ℝ in atTop,
+      (∑' t : ℕ, (SwarmFB.seedCond (p := p) (m := m) (N := N)).real
+        {U | t < firstTime p m U ∧ x ≤ pathDiameter t (posPath p m U)}) ≤
+        Real.exp (-c * x ^ (1 / (β : ℝ))) := by
+  dsimp only
+  by_cases htwo : N = 2
+  · subst N
+    rw [if_pos rfl]
+    obtain ⟨B,T,C₀,L₀,hB,hT,_,_,K,a,hK,ha,hblock⟩ :=
+      record_cubic_block_failure_le (N := 2) hp₀ hp₁ hm le_rfl
+    obtain ⟨H,d,hH,hd,_,hW⟩ := record_interval_tails_le_of_block hp₀ hp₁ hm le_rfl
+      hB hT hK.le ha (by norm_num : (0 : ℝ) < 1 / 3) hblock
+    obtain ⟨c,hc,hE⟩ := record_two_walker_exceedance_limsup_le hp₀ hp₁ hm hH hd hW
+    exact eventually_regeneration_occupation_le_of_record_tails hp₀ hp₁ hm le_rfl
+      (β := 2) (by decide) hc hd zero_le_one hH
+      (by simpa only [Real.sqrt_eq_rpow, Nat.cast_ofNat, one_mul] using hE) hW
+  · rw [if_neg htwo]
+    by_cases h : m < N
+    · rw [if_pos h]
+      obtain ⟨B,T,C₀,L₀,hB,hT,_,_,K,c,hK,hc,hblock⟩ :=
+        record_linear_block_failure_le (N := N) hp₀ hp₁ hm h
+      obtain ⟨A,d,hA,hd,hE,hW⟩ := record_interval_tails_le_of_block hp₀ hp₁ hm hN
+        hB hT hK.le hc (γ := 1) (by norm_num) (by simpa only [Real.rpow_one] using hblock)
+      exact eventually_regeneration_occupation_le_of_record_tails hp₀ hp₁ hm hN
+        (β := 1) (by decide) hd hd hA hA
+        (by simpa only [Nat.cast_one, div_one] using hE)
+        (by
+          filter_upwards [hW, eventually_ge_atTop (1 : ℕ)] with u hu h₁
+          exact hu.trans (mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr
+            (mul_le_mul_of_nonpos_left (Real.rpow_le_rpow_of_exponent_le
+              (by exact_mod_cast h₁) (by norm_num : (1 / 3 : ℝ) ≤ 1)) (neg_nonpos.mpr hd.le))) hA))
+    · rw [if_neg h]
+      obtain ⟨B,T,C₀,L₀,hB,hT,_,_,K,c,hK,hc,hblock⟩ :=
+        record_cubic_block_failure_le (N := N) hp₀ hp₁ hm hN
+      obtain ⟨A,d,hA,hd,hE,hW⟩ := record_interval_tails_le_of_block hp₀ hp₁ hm hN
+        hB hT hK.le hc (by norm_num : (0 : ℝ) < 1 / 3) hblock
+      exact eventually_regeneration_occupation_le_of_record_tails hp₀ hp₁ hm hN
+        (β := 3) (by decide) hd hd hA hA hE hW
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -250,3 +338,7 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.spatial_moments
 #print axioms ManuscriptStatements.record_trial_slice
+
+#print axioms ManuscriptStatements.record_diameter_probability_le_interval
+#print axioms ManuscriptStatements.record_tightness
+#print axioms ManuscriptStatements.regeneration_occupation
