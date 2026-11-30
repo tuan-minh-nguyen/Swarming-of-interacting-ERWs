@@ -59,9 +59,9 @@ manuscript's LaTeX references and the declarations in
 [`audit/ManuscriptStatements.lean`](../audit/ManuscriptStatements.lean),
 unless a different module is indicated.
 
-At [`0bd466e`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/0bd466e130f45a4444e8822c75f8f2e54a5c1fd7),
-[CI run 46365120611](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365120611)
-passed both workflow jobs, including all 55 manuscript declarations and
+At [`9a656ec`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/9a656ec02c581f6f828d011bf7684e6b7a6ab8bf),
+[CI run 46365671713](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365671713)
+passed both workflow jobs, including all 56 manuscript declarations and
 the 1,322-declaration diameter audit. All reported axiom dependencies were permitted.
 The following table records statement coverage, not a count of completed
 manuscript proofs.
@@ -72,7 +72,7 @@ manuscript proofs.
 | `maxdistance` | `Swarming.swarm_diameter` | Verified in the principal theorem certificate |
 | `crossing` | `crossing_stopped`, `crossing_at_time` | Verified integrated inequality on measurable stopped events |
 | `transience` | `transience` | Verified convergence and uniform sublinear backward displacement |
-| `ball` | `ballistic` | Lower speed bound previously verified; full liminf–limsup inequality with the constant chosen before N awaits verification |
+| `ball` | `ballistic` | Verified full liminf–limsup inequality with the constant chosen before N |
 | `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_uniform_exponential_moments`, `spatial_uniform_real_exponential_moments`, `hstar_series_convergence` | Uniform nonnegative integral bounds verified; ordinary expectations and explicit series convergence await verification |
 | `max-spatial-sums` | `spatial_sums` | Verified |
 | `occupation-comparison` | `occupation_comparison` | Verified with exact summation limits and projected potential |
@@ -85,10 +85,10 @@ manuscript proofs.
 | `max-minimum-occupation` | `outside_minimum_occupation_all_scales` | Verified for outside-array measurable random sets and almost surely finite stopping times |
 | `record-tightness` | `record_tightness` | Verified threshold formulation |
 | `regen` | `regeneration_basic`, `first_regeneration_independence`, `seed_regeneration_independence`, `successive_blocks_iid`, `regeneration_path_factor`, `actual_regeneration_paths_iid` | Verified, including actual successive finite path independence |
-| `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `record_duration_second_moment_integrable`, `regeneration_basic` | Verified finite-path observation and nonnegative moment bounds; ordinary real integrability awaits verification |
+| `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `record_duration_second_moment_integrable`, `regeneration_basic` | Verified finite-path observation, nonnegative moment bounds and real integrability |
 | `max-two-local` | `two_walker_block` | Verified |
-| `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | Both verified at the 55-declaration checkpoint |
-| `max-trial-lemma` | `max_trial_stopped` | Verified integrated inequality on measurable stopped events |
+| `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | Both verified |
+| `max-trial-lemma` | `max_trial_stopped`, `max_trial_conditional` | Verified integrated inequality on measurable stopped events; explicit stopped conditional probability awaits verification |
 
 ### Formulation checks
 
@@ -109,8 +109,7 @@ manuscript proofs.
 - Record durations are represented by extended natural numbers and converted
   to natural numbers in the finite sums. Their interpretation uses the
   almost-sure finiteness of record times. The verified second-moment bound is
-  finiteness of the nonnegative integral. The new real integrability declaration
-  awaits verification.
+  finiteness of the nonnegative integral; real integrability is also verified.
 - The finite regeneration path is represented by its level, duration, and
   path stopped at that duration. The two verified declarations connect the
   existing first-block factorisation to mutual independence of these paths.

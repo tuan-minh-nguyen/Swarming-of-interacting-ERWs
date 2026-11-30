@@ -4031,6 +4031,100 @@ theorem record_trial_conditional (N m : ℕ) (p : ℝ)
   rw [he] at h
   exact h
 
+-- The large-diameter trial in conditional probability form, on the
+-- stopped event where the initial time is a record.
+theorem max_trial_conditional (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (hN : 2 ≤ N) :
+    let β : ℕ := if N = 2 then 2 else if m < N then 1 else 3
+    ∃ a C : ℝ, 0 < a ∧ 0 < C ∧ ∀ᶠ L : ℕ in atTop,
+      ∃ d : ℕ, 1 ≤ d ∧ (d : ℝ) ≤ C * (L : ℝ)^3 ∧
+      ∀ (S : Array N → ℕ)
+        (hS : IsStoppingTime (enlFilt (N := N) p m)
+          (fun U => (S U : WithTop ℕ))) (G : Set (Array N)),
+        MeasurableSet[hS.measurableSpace] G →
+        (∀ U ∈ G, ∃ r : ℤ, RecordAt p m U (S U) r) →
+        ∀ᵐ U ∂arrayMeasure N, U ∈ G →
+          Real.exp (-C * (L : ℝ)) ≤
+          (arrayMeasure N)[{V | ∃ u ≤ d,
+            a * (L : ℝ)^β ≤ pathDiameter (S V + u) (posPath p m V)}.indicator
+            (fun _ => (1 : ℝ)) | hS.measurableSpace] U := by
+  dsimp only
+  obtain ⟨a,C,ha,hC,h⟩ := max_trial_stopped N m p hp₀ hp₁ hm hN
+  refine ⟨a,C,ha,hC,?_⟩
+  filter_upwards [h] with L hL
+  obtain ⟨d,hd,hd',htrial⟩ := hL
+  refine ⟨d,hd,hd',?_⟩
+  intro S hS G hG hrec
+  let μ := arrayMeasure N
+  let c := Real.exp (-C * (L : ℝ))
+  let β : ℕ := if N = 2 then 2 else if m < N then 1 else 3
+  let B : Set (Array N) := {V | ∃ u ≤ d,
+    a * (L : ℝ)^β ≤ pathDiameter (S V + u) (posPath p m V)}
+  have hslice (n : ℕ) : MeasurableSet[enlFilt p m n] {U : Array N | S U = n} := by
+    have he : {U : Array N | S U = n} =
+        {U : Array N | (S U : WithTop ℕ) = (n : WithTop ℕ)} := by
+      ext U
+      exact ⟨fun e => congrArg (fun k : ℕ => (k : WithTop ℕ)) e,
+        WithTop.coe_injective⟩
+    rw [he]
+    exact hS.measurableSet_eq_of_countable n
+  have hSm : Measurable S := by
+    intro t ht
+    have he : S ⁻¹' t = ⋃ n ∈ t, {U : Array N | S U = n} := by
+      ext U
+      simp
+    rw [he]
+    exact MeasurableSet.iUnion fun n => MeasurableSet.iUnion fun _ =>
+      (enlFilt (N := N) p m).le n _ (hslice n)
+  have hmD (u : ℕ) : Measurable (fun V : Array N =>
+      pathDiameter (S V + u) (posPath p m V)) := by
+    let F : Array N × ℕ → ℝ := fun q =>
+      pathDiameter (q.2 + u) (posPath p m q.1)
+    have hF : Measurable F := measurable_from_prod_countable_left fun n =>
+      (measurable_pathDiameter (n+u)).comp (measurable_posPath p m N)
+    exact hF.comp (measurable_id.prodMk hSm)
+  have hB : MeasurableSet B := by
+    have he : B = ⋃ u : ℕ, ⋃ (_ : u ≤ d),
+        {V : Array N | a * (L : ℝ)^β ≤ pathDiameter (S V + u) (posPath p m V)} := by
+      ext V
+      simp [B]
+    rw [he]
+    exact MeasurableSet.iUnion fun u => MeasurableSet.iUnion fun _ =>
+      (hmD u) measurableSet_Ici
+  have hG₀ : MeasurableSet G := hS.measurableSpace_le _ hG
+  let f : Array N → ℝ := G.indicator (fun _ => c)
+  let g : Array N → ℝ := B.indicator (fun _ => 1)
+  have hfi : Integrable f μ := (integrable_const c).indicator hG₀
+  have hgi : Integrable g μ := (integrable_const (1 : ℝ)).indicator hB
+  have hc := condExp_le_of_tests hS.measurableSpace_le μ f g hfi hgi (by
+    intro H hH
+    have hHG : MeasurableSet[hS.measurableSpace] (H ∩ G) := hH.inter hG
+    have hs (n : ℕ) : MeasurableSet[enlMeas p m n]
+        ((H ∩ G) ∩ {U : Array N | S U = n}) := by
+      have he : {U : Array N | S U = n} =
+          {U : Array N | (S U : WithTop ℕ) = (n : WithTop ℕ)} := by
+        ext U
+        exact ⟨fun e => congrArg (fun k : ℕ => (k : WithTop ℕ)) e,
+          WithTop.coe_injective⟩
+      rw [he]
+      exact (hS.measurableSet_inter_eq_iff (H ∩ G) n).mp
+        (hHG.inter (hS.measurableSet_eq_of_countable' n))
+    have hb := htrial S (H ∩ G) hs (fun U hU => hrec U hU.2)
+    have hb' : c * μ.real (H ∩ G) ≤ μ.real ((H ∩ G) ∩ B) := hb
+    have hb'' := hb'.trans (measureReal_mono
+      (show (H ∩ G) ∩ B ⊆ H ∩ B from fun U hU => ⟨hU.1.1,hU.2⟩)
+      (measure_ne_top μ _))
+    change (∫ U in H, G.indicator (fun _ => c) U ∂μ) ≤
+      ∫ U in H, B.indicator (fun _ => (1 : ℝ)) U ∂μ
+    rw [setIntegral_indicator hG₀, setIntegral_const, smul_eq_mul,
+      setIntegral_indicator hB, setIntegral_one_eq_measureReal]
+    simpa only [mul_comm] using hb'')
+  have hfm : StronglyMeasurable[hS.measurableSpace] f :=
+    (measurable_const.indicator hG).stronglyMeasurable
+  rw [condExp_of_stronglyMeasurable hS.measurableSpace_le hfm hfi] at hc
+  filter_upwards [hc] with U hU hUG
+  simpa only [f, Set.indicator_of_mem hUG] using hU
+
 end StoppedConditionalProbability
 
 end ManuscriptStatements
@@ -4128,3 +4222,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.hstar_series_convergence
 
 #print axioms ManuscriptStatements.record_trial_conditional
+
+#print axioms ManuscriptStatements.max_trial_conditional
