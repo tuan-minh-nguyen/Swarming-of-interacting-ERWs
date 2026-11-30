@@ -6,23 +6,38 @@ Lean formalisation of Theorems 1.1 and 1.2 of the manuscript
 
 ## Model
 
-All $N$ walkers start at zero on the integers, where $N\ge2$.
-For walker $j$, let $L_n^j(x)$ count its visits to $x$ up to and including time $n$.
-At time $n$, walker $i$ at $x$ jumps right with probability $p$ if
-$\sum_{j\ne i}L_n^j(x)\ge m$, and with probability $1/2$ otherwise, where $m\ge 2$ is an integer and $\frac12<p<1$. All walkers jump simultaneously. 
+Fix integers $N\ge2$ and $m\ge2$, and let $p\in(1/2,1)$.
+We consider $N$ interacting nearest-neighbour random walks
+$\mathbf X=(X_n^1,\ldots,X_n^N)_{n\ge0}$ on $\mathbb Z$,
+started at $X_0^1=\cdots=X_0^N=0$.
+Let $\mathcal F_n=\sigma(X_k^i:0\le k\le n,\ 1\le i\le N)$ and let
+
+```math
+L_n^i(x)=\sum_{t=0}^n\mathbf{1}_{\{X_t^i=x\}}
+```
+
+be the local time of the $i$-th walk at $x$ up to time $n$.
+The conditional transition law is
+
+```math
+\mathbb P(X_{n+1}^i=X_n^i\pm1\mid\mathcal F_n)
+=\frac12\pm\left(p-\frac12\right)
+\mathbf{1}_{\{\sum_{j\ne i}L_n^j(X_n^i)\ge m\}}.
+```
+
+Conditionally on $\mathcal F_n$, the $N$ jumps at time $n$ are independent.
+
 The definitions are in [UniformArray.lean](Swarm/UniformArray.lean) and [Trajectory.lean](Swarm/Trajectory.lean).
 
 ## Theorem 1.1 — Common deterministic speed
 
-For every integer $m\ge 2$ and $\frac12<p<1$, there exists a deterministic
-constant $\kappa(m,p)>0$, independent of $N$, such that for every $N\ge2$
-there exists a deterministic speed $v_N(m,p)$ satisfying
+For every $m\ge2$ and $p\in(1/2,1)$, there exists a deterministic constant
+$\kappa(m,p)>0$ such that, for every finite $N\ge2$, there is a deterministic
+$v_{N,m}(p)\in[\kappa(m,p),2p-1]$ satisfying
 
 ```math
-\kappa(m,p)\le v_N(m,p)\le 2p-1,
-\qquad
-\lim_{n\to\infty}\frac{X_n^i}{n}=v_N(m,p)
-\quad\text{almost surely for every }1\le i\le N.
+\lim_{n\to\infty}\frac{X_n^i}{n}=v_{N,m}(p)
+\quad\text{for every }1\le i\le N,\quad\text{almost surely}.
 ```
 
 The formal declarations are `M4Blk.main_claim` and
@@ -30,38 +45,41 @@ The formal declarations are `M4Blk.main_claim` and
 
 ## Theorem 1.2 — Swarm diameter
 
-Define the diameter and running maximum by
+Define
 
 ```math
-D_n=\max_{1\le i,j\le N}|X_n^i-X_n^j|,
-\qquad M_n=\max_{0\le k\le n}D_k.
+\Delta_n:=\max_{1\le i\le N}X_n^i-\min_{1\le i\le N}X_n^i.
 ```
 
-The exponent $\beta$ depends on $N$ and $m$ as follows:
+Let
 
-| Parameters | $\beta$ |
+| Parameters | $\beta_{N,m}$ |
 | --- | ---: |
-| $N=2$ | $2$ |
-| $2\le m<N$ | $1$ |
-| $3\le N\le m$ | $3$ |
+| $N=2$ and $m\ge2$ | $2$ |
+| $N\ge3$ and $2\le m<N$ | $1$ |
+| $N\ge3$ and $m\ge N$ | $3$ |
 
-There exist constants $c>0$ and $C\ge 1$, and a probability measure
-$\nu$ supported on $[0,\infty)$, such that, almost surely, for all sufficiently large $n$,
-
-```math
-C^{-1}(\log n)^\beta\le M_n\le C(\log n)^\beta.
-```
-
-Moreover, $D_n$ converges in distribution to $\nu$, and for all
-sufficiently large $x$,
+There are constants $c>0$ and $C\ge1$, depending only on $N,m,p$,
+such that, almost surely, for all sufficiently large $n$,
 
 ```math
-\exp(-Cx^{1/\beta})\le \nu([x,\infty))
-\le \exp(-cx^{1/\beta}).
+C^{-1}(\log n)^{\beta_{N,m}}
+\le\max_{0\le k\le n}\Delta_k
+\le C(\log n)^{\beta_{N,m}}.
 ```
+
+Moreover, $\Delta_n$ converges in distribution to a finite nonnegative
+random variable $\Delta_\infty$ as $n\to\infty$ and
+
+```math
+e^{-Cx^{1/\beta_{N,m}}}
+\le\mathbb P(\Delta_\infty\ge x)
+\le e^{-cx^{1/\beta_{N,m}}}
+```
+
+for all sufficiently large $x$.
 
 The theorem is [Swarming.swarm_diameter](SwarmDiameter/Main.lean).
-Its proof covers all three parameter regimes.
 
 ## Verification
 
