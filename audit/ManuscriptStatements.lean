@@ -3163,6 +3163,85 @@ theorem spatial_uniform_exponential_moments (p : ℝ) (m : ℕ)
     have hh := one_le_hof hp₀.le hp₁ ω 0
     nlinarith
 
+-- Conversion of a finite nonnegative integral bound to an ordinary expectation.
+private theorem real_integral_bound {Ω : Type*} [MeasurableSpace Ω]
+    (μ : Measure Ω) (f : Ω → ℝ) (C : ℝ) (hC : 0 ≤ C)
+    (hf : Measurable f) (hn : ∀ U, 0 ≤ f U)
+    (hb : (∫⁻ U, ENNReal.ofReal (f U) ∂μ) ≤ ENNReal.ofReal C) :
+    Integrable f μ ∧ (∫ U, f U ∂μ) ≤ C := by
+  have hnon : 0 ≤ᵐ[μ] f := Eventually.of_forall hn
+  refine ⟨⟨hf.aestronglyMeasurable,
+    (hasFiniteIntegral_iff_ofReal hnon).mpr
+      (hb.trans_lt (lt_top_iff_ne_top.mpr ENNReal.ofReal_ne_top))⟩, ?_⟩
+  rw [integral_eq_lintegral_of_nonneg_ae hnon hf.aestronglyMeasurable]
+  exact (ENNReal.toReal_mono ENNReal.ofReal_ne_top hb).trans_eq
+    (ENNReal.toReal_ofReal hC)
+
+-- Both exponential moments are finite ordinary expectations, uniformly in N.
+theorem spatial_uniform_real_exponential_moments (p : ℝ) (m : ℕ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) :
+    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ (N : ℕ) (j : Fin N),
+      (∀ x : ℕ,
+        let f := fun U : Array N => Real.exp
+          (c * (hof p (SwarmLogRatio.siteMarks p m U j) x +
+            Gsup p (SwarmLogRatio.siteMarks p m U j) x))
+        Integrable f (arrayMeasure N) ∧ (∫ U, f U ∂arrayMeasure N) ≤ C/2) ∧
+      (∀ z : ℤ,
+        let f := fun U : Array N => Real.exp (c * hstar p m U j z)
+        Integrable f (arrayMeasure N) ∧ (∫ U, f U ∂arrayMeasure N) ≤ C/2) := by
+  obtain ⟨c,C,hc,hC,h⟩ := spatial_uniform_exponential_moments p m hp₀ hp₁ hm
+  refine ⟨c,C,hc,hC,?_⟩
+  intro N j
+  have hp : 0 < p := by linarith
+  have hforward := (SwarmLogRatio.measurePreserving_siteMarks hp hp₁ m j).measurable
+  constructor
+  · intro x
+    dsimp only
+    have hf : Measurable (fun U : Array N => Real.exp
+        (c * (hof p (SwarmLogRatio.siteMarks p m U j) x +
+          Gsup p (SwarmLogRatio.siteMarks p m U j) x))) :=
+      (Real.measurable_exp.comp
+        (measurable_const.mul ((measurable_hof hp.ne' x).add
+          (measurable_Gsup p x)))).comp hforward
+    exact real_integral_bound (arrayMeasure N) _ (C/2) (by positivity) hf
+      (fun U => (Real.exp_pos _).le) ((h N j).1 x)
+  · intro z
+    dsimp only
+    have hback := (measurePreserving_backwardMarks hp hp₁ m z j).measurable
+    have hf : Measurable (fun U : Array N => Real.exp (c * hstar p m U j z)) := by
+      unfold hstar
+      exact (Real.measurable_exp.comp
+        (measurable_const.mul ((measurable_const.mul
+          (measurable_Gsup p 0)).sub measurable_const))).comp hback
+    exact real_integral_bound (arrayMeasure N) _ (C/2) (by positivity) hf
+      (fun U => (Real.exp_pos _).le) ((h N j).2 z)
+
+-- The explicit backward series converges to the potential used in the audit.
+theorem hstar_series_convergence (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m)
+    (j : Fin N) (z : ℤ) :
+    ∀ᵐ U ∂arrayMeasure N,
+      Tendsto (fun n : ℕ => 1 + 2 * ∑ l ∈ Finset.range n,
+        ∏ k ∈ Finset.range (l+1),
+          (1 - omegaAt p m U j (z-(k : ℤ))) / omegaAt p m U j (z-(k : ℤ)))
+        atTop (nhds (hstar p m U j z)) := by
+  obtain ⟨c,C,hc,hC,h⟩ := spatial_bilateral_exponential_moment p m hp₀ hp₁ hm
+  have hp : 0 < p := by linarith
+  filter_upwards [(h N j z).1] with U hU
+  let ω := backwardMarks p m z U j
+  have hlim : Tendsto (fun n : ℕ => Gtrunc p ω n 1) atTop (nhds (Gsup p ω 0)) :=
+    tendsto_atTop_ciSup (monotone_Gtrunc hp₀ hp₁ ω 0) hU
+  have htwo : Tendsto (fun _ : ℕ => (2 : ℝ)) atTop (nhds 2) := tendsto_const_nhds
+  have hone : Tendsto (fun _ : ℕ => (1 : ℝ)) atTop (nhds 1) := tendsto_const_nhds
+  have hlim' : Tendsto (fun n : ℕ => 2 * Gtrunc p ω n 1 - 1)
+      atTop (nhds (hstar p m U j z)) := (htwo.mul hlim).sub hone
+  have he : (fun n : ℕ => 2 * Gtrunc p ω n 1 - 1) =
+      (fun n : ℕ => 1 + 2 * ∑ l ∈ Finset.range n,
+        ∏ k ∈ Finset.range (l+1),
+          (1 - omegaAt p m U j (z-(k : ℤ))) / omegaAt p m U j (z-(k : ℤ))) :=
+    funext (fun n => hstar_truncation N m p hp hp₁ U j z n)
+  rwa [he] at hlim'
+
 end BilateralMoment
 
 
@@ -3980,3 +4059,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.spatial_uniform_exponential_moments
 
 #print axioms ManuscriptStatements.record_duration_second_moment_integrable
+
+#print axioms ManuscriptStatements.spatial_uniform_real_exponential_moments
+#print axioms ManuscriptStatements.hstar_series_convergence

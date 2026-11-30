@@ -106,19 +106,17 @@ The workflow does not compile the LaTeX manuscript.
 
 - Theorems 1.1 and 1.2: verified; see the
   [principal theorem certificate](docs/VERIFICATION-94cc7117.md).
-- Manuscript-statement audit: **53 of 54 declarations** passed individual
-  elaboration and axiom checks at
-  [`bdcc782`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/bdcc782c788a492baf981caeccd7c21fd447d32a)
-  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46363567064)).
-  The complete audit did not pass at that revision.
-- The bounded record occupation identity, including its Cesàro formulation
-  for finite translated paths, is now verified, as is actual regeneration
-  path independence. The remaining declaration in that run concerns
-  integrability of the regeneration occupation count. A correction and a
-  new joint uniform spatial moment declaration have been submitted.
-  The current audit contains 56 declarations, including the new real-valued
-  second-moment integrability statement and the strengthened full speed bounds.
-  These changes await verification.
+- Manuscript-statement audit: **55 of 55 declarations** passed elaboration
+  and axiom checks at
+  [`0bd466e`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/0bd466e130f45a4444e8822c75f8f2e54a5c1fd7)
+  ([successful CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365120611)).
+  Both workflow jobs passed, including the 1,322-declaration diameter audit.
+- This checkpoint verifies the regeneration occupation integrability and
+  the joint uniform spatial exponential moment bounds. The current audit
+  contains 58 declarations, including the ordinary expectation formulation,
+  backward series convergence, real record-duration second moment and the
+  full ballistic inequality. The additional and strengthened statements
+  await verification.
 
 See the [statement-by-statement review](docs/STATEMENT-REVIEW.md) for the
 scope of the checks and the remaining formulation checks. The number of
@@ -130,7 +128,7 @@ To replay the manuscript-statement audit after building the Lean libraries:
 ```bash
 export LEAN_PATH="$(lake env printenv LEAN_PATH)"
 lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
-python3 scripts/check_axioms.py manuscript-statements.log --expect 56
+python3 scripts/check_axioms.py manuscript-statements.log --expect 58
 ```
 
 ## Contributors

@@ -59,10 +59,10 @@ manuscript's LaTeX references and the declarations in
 [`audit/ManuscriptStatements.lean`](../audit/ManuscriptStatements.lean),
 unless a different module is indicated.
 
-At [`bdcc782`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/bdcc782c788a492baf981caeccd7c21fd447d32a),
-[CI run 46363567064](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46363567064)
-reported 53 declarations with only permitted axioms and one declaration
-whose elaboration timed out. The existing 1,322-declaration diameter audit also passed.
+At [`0bd466e`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/0bd466e130f45a4444e8822c75f8f2e54a5c1fd7),
+[CI run 46365120611](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46365120611)
+passed both workflow jobs, including all 55 manuscript declarations and
+the 1,322-declaration diameter audit. All reported axiom dependencies were permitted.
 The following table records statement coverage, not a count of completed
 manuscript proofs.
 
@@ -73,7 +73,7 @@ manuscript proofs.
 | `crossing` | `crossing_stopped`, `crossing_at_time` | Verified integrated inequality on measurable stopped events |
 | `transience` | `transience` | Verified convergence and uniform sublinear backward displacement |
 | `ball` | `ballistic` | Lower speed bound previously verified; full liminf–limsup inequality with the constant chosen before N awaits verification |
-| `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_bilateral_exponential_moment` | Verified estimates; explicit uniformity and integral/series correspondence checks noted below |
+| `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_uniform_exponential_moments`, `spatial_uniform_real_exponential_moments`, `hstar_series_convergence` | Uniform nonnegative integral bounds verified; ordinary expectations and explicit series convergence await verification |
 | `max-spatial-sums` | `spatial_sums` | Verified |
 | `occupation-comparison` | `occupation_comparison` | Verified with exact summation limits and projected potential |
 | `group` | `separated_group_gap`, `group_potential_comparison`, `separated_group_enlarged_drift` | Verified, including the revealed-uniform filtration |
@@ -87,7 +87,7 @@ manuscript proofs.
 | `regen` | `regeneration_basic`, `first_regeneration_independence`, `seed_regeneration_independence`, `successive_blocks_iid`, `regeneration_path_factor`, `actual_regeneration_paths_iid` | Verified, including actual successive finite path independence |
 | `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `record_duration_second_moment_integrable`, `regeneration_basic` | Verified finite-path observation and nonnegative moment bounds; ordinary real integrability awaits verification |
 | `max-two-local` | `two_walker_block` | Verified |
-| `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | First verified; ordinary expectation and integrability declaration awaiting verification |
+| `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | Both verified at the 55-declaration checkpoint |
 | `max-trial-lemma` | `max_trial_stopped` | Verified integrated inequality on measurable stopped events |
 
 ### Formulation checks
@@ -103,10 +103,9 @@ manuscript proofs.
   uses the weight at the previous site and the manuscript's exact endpoints.
 - The spatial estimates use nonnegative integrals. The backward truncation
   formula and boundedness of the increasing truncations are verified.
-  The forward exponential-moment audit currently fixes N before choosing the
-  constants; the new `spatial_uniform_exponential_moments` declaration makes the joint
-  uniform-in-N quantifier order explicit and awaits verification. The ordinary
-  expectation/series formulations deserve an explicit final check.
+  The joint uniform-in-N quantifier order is verified in
+  `spatial_uniform_exponential_moments`. The new ordinary real expectation
+  bounds and explicit backward series convergence await verification.
 - Record durations are represented by extended natural numbers and converted
   to natural numbers in the finite sums. Their interpretation uses the
   almost-sure finiteness of record times. The verified second-moment bound is
