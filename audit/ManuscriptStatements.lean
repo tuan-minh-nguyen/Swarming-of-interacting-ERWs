@@ -1024,13 +1024,18 @@ private theorem measurable_minimumOccupationCoeff {N : ℕ}
   exact measurable_of_countable _
 
 -- Keep the composition proof polymorphic in the domain measurable space.
+set_option maxHeartbeats 4000000 in
 private theorem measurable_minimumOccupationCoeff_comp {N : ℕ} {Ω : Type*}
     {M : MeasurableSpace Ω} (a : ℝ) (J : Finset (Fin N)) (i : Fin N)
     (S : Ω → Finset ℤ) (X : Ω → Fin N → ℤ)
     (hS : Measurable[M] S) (hX : Measurable[M] X) :
     Measurable[M] (fun U => minimumOccupationCoeff a J (S U) (X U) i) := by
   letI : MeasurableSpace Ω := M
-  exact (measurable_minimumOccupationCoeff a J i).comp (hS.prodMk hX)
+  have hp : Measurable[M] (fun U : Ω => (S U, X U)) := hS.prodMk hX
+  have hc : Measurable (fun x : Finset ℤ × (Fin N → ℤ) =>
+    minimumOccupationCoeff a J x.1 x.2 i) := measurable_minimumOccupationCoeff a J i
+  intro A hA
+  exact hp (hc hA)
 
 set_option maxHeartbeats 2000000 in
 theorem stopped_minimum_occupation_failure_le_exp
@@ -1110,7 +1115,7 @@ theorem stopped_minimum_occupation_failure_le_exp
       · exact Or.inr h
     rw [hx]
     have hsu : σ U ≤ u := hs.trans (Finset.mem_Ico.mp hu).1
-    simpa only [weightedJump, f, if_pos hsu, V, X, ExcOcc.martIncr] using
+    simpa only [weightedJump, f, if_pos hsu, V, X, ExcOcc.martIncr, Swarming.Increment.inc, e, d] using
       (minimumOccupationTest_sub_le ha hp₀.le hi (S U) (fun j _ => hmi j) hjump hα hαi hd.le)
   have hsum := Finset.sum_le_sum (s := Finset.Ico s t) hstep
   rw [Finset.sum_Ico_sub V hst, Finset.sum_sub_distrib, ← Finset.mul_sum] at hsum
@@ -2038,6 +2043,7 @@ theorem first_regeneration_independence (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     · rintro ⟨hU,hB'⟩
       obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hU
       have hf := firstFutureZ_eq_of_rawFirstCell p m q hN₀ hq.1
+      change firstFutureZ p m U ∈ B at hB'
       rw [hf] at hB'
       have hcell := (mem_rawFirstCell p m q Set.univ U).mp hq.1
       exact Set.mem_iUnion.mpr ⟨q,(mem_rawFirstCell p m q B U).mpr
@@ -2168,6 +2174,7 @@ theorem seed_regeneration_independence (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     · rintro ⟨hU,hB'⟩
       obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hU
       have hf := firstFutureZ_eq_of_rawFirstCell p m q hN₀ hq.1
+      change firstFutureZ p m U ∈ B at hB'
       rw [hf] at hB'
       have hcell := (mem_rawFirstCell p m q Set.univ U).mp hq.1
       exact Set.mem_iUnion.mpr ⟨q,(mem_rawFirstCell p m q B U).mpr
@@ -2898,7 +2905,7 @@ def backwardBlocks {N : ℕ} (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N) :
   fun x k => U (j, (z + 1 - (x : ℤ)), k.1 + 1)
 
 /-- The actual sequence of marks read in decreasing site order. -/
-def backwardMarks {N : ℕ} (p : ℝ) (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N) : ℕ → Bool :=
+noncomputable def backwardMarks {N : ℕ} (p : ℝ) (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N) : ℕ → Bool :=
   fun x => decide (SiteMark p m U j (z + 1 - (x : ℤ)))
 
 lemma backwardMark_iff_blocks {N : ℕ} (p : ℝ) (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N)
@@ -3004,7 +3011,9 @@ theorem backward_truncation_formula (p : ℝ) (ω : ℕ → Bool) (n x : ℕ) :
         congr 2
         omega
       rw [Finset.sum_range_succ']
-      simp only [he, Finset.prod_range_one, Nat.add_zero, ← Finset.mul_sum]
+      simp only [he, ← Finset.mul_sum]
+      have hone : (∏ k ∈ Finset.range 1, rhoOf p (ω (x+k))) = rhoOf p (ω x) := by simp
+      rw [hone]
       ring
 
 -- The finite backward sums are the truncations of the manuscript's series.
@@ -3021,7 +3030,7 @@ theorem hstar_truncation (N m : ℕ) (p : ℝ) (hp : 0 < p) (hp' : p < 1)
     rw [h]
     by_cases hmark : SiteMark p m U j (z-(k : ℤ))
     · simp [omegaAt, hmark, rhoOf]
-    · simp [omegaAt, hmark, rhoOf]
+    · norm_num [omegaAt, hmark, rhoOf]
   simp only [he]
   ring
 
@@ -3048,7 +3057,6 @@ theorem spatial_bilateral_exponential_moment (p : ℝ) (m : ℕ)
   let C := momConst p q θ γ * momConst p q θ γ
   refine ⟨θ/2,C,by positivity,?_ ,?_⟩
   · dsimp only [C]
-    have h := momConst_nonneg hp₀ hp₁ hq₀.le hγ₁
     have h' : 0 < momConst p q θ γ := by
       unfold momConst
       have hnon : 0 ≤ q * Real.exp (θ/p) * (1-(1-p)/p) / (1-γ) := by
