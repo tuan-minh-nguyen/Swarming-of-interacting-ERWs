@@ -2056,6 +2056,136 @@ theorem first_regeneration_independence (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     ← normalizedStrictLaw_eq_seedCond_map, ← ENNReal.tsum_mul_right]
   exact tsum_congr fun q => first_regeneration_past_factor N m p q hV (A q) (hA q) B hB
 
+
+-- Before the first regeneration, membership of the strict positivity event
+-- is determined by the finite path, since the remaining path stays above d.
+def positivePrefix (N t : ℕ) : Set (Fin (t+1) → Fin N → ℤ) :=
+  {Y | ∀ k : Fin (t+1), 0 < k.val → ∀ i, 0 < Y k i}
+
+private theorem measurableSet_positivePrefix (N t : ℕ) :
+    MeasurableSet (positivePrefix N t) := by
+  classical
+  have he : positivePrefix N t =
+      ⋂ k : Fin (t+1), ⋂ (_ : 0 < k.val), ⋂ i : Fin N,
+        {Y : Fin (t+1) → Fin N → ℤ | 0 < Y k i} := by
+    ext Y
+    simp [positivePrefix]
+  rw [he]
+  exact MeasurableSet.iInter fun k => MeasurableSet.iInter fun _ =>
+    MeasurableSet.iInter fun i =>
+      (by fun_prop : Measurable fun Y : Fin (t+1) → Fin N → ℤ => Y k i) measurableSet_Ioi
+
+private theorem seed_mem_iff_positivePrefix (N m : ℕ) (p : ℝ)
+    (q : LevelTime) (B : Set (RegenPath.Path N)) (U : Array N)
+    (hU : U ∈ rawFirstCell p m q B) :
+    U ∈ SwarmFB.seedSet (p := p) (m := m) (N := N) ↔
+      pastProj p m q.1.2 U ∈ positivePrefix N q.1.2 := by
+  have hc := hU
+  change RecordAt p m U q.1.2 (q.1.1 : ℤ) ∧
+    pastProj p m q.1.2 U ∈ rawPrefix q.1.2 (q.1.1 : ℤ) ∧
+      relFuture p m U q.1.2 (q.1.1 : ℤ) ∈ strictPos ∩ B at hc
+  change posPath p m U ∈ strictPos ↔ _
+  rw [mem_strictPos]
+  constructor
+  · intro h k hk i
+    exact h.2 k.val hk i
+  · intro h
+    refine ⟨posPath_zero p m U, ?_⟩
+    intro n hn i
+    by_cases ht : n ≤ q.1.2
+    · exact h ⟨n, Nat.lt_succ_of_le ht⟩ hn i
+    · have hnt : 0 < n - q.1.2 := by omega
+      have hfuture := (mem_strictPos.mp hc.2.2.1).2 (n-q.1.2) hnt i
+      change 0 < (trajectory p m U (q.1.2+(n-q.1.2))).pos i - (q.1.1 : ℤ) at hfuture
+      rw [Nat.add_sub_of_le (by omega : q.1.2 ≤ n)] at hfuture
+      change 0 < (trajectory p m U n).pos i
+      have hd : (0 : ℤ) < (q.1.1 : ℤ) := by exact_mod_cast (show 0 < q.1.1 by have := q.2; omega)
+      omega
+
+theorem seed_regeneration_past_factor (N m : ℕ) (p : ℝ)
+    (q : LevelTime)
+    (hV : arrayMeasure N (SwarmFB.seedSet (p := p) (m := m) (N := N)) ≠ 0)
+    (A : Set (Fin (q.1.2+1) → Fin N → ℤ)) (hA : MeasurableSet A)
+    (B : Set (RegenPath.Path N)) (hB : MeasurableSet B) :
+    let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    μ (rawFirstCell p m q B ∩ {U | pastProj p m q.1.2 U ∈ A}) =
+      μ (rawFirstCell p m q univ ∩ {U | pastProj p m q.1.2 U ∈ A}) *
+        normalizedStrictLaw p m N B := by
+  dsimp only
+  let V := SwarmFB.seedSet (p := p) (m := m) (N := N)
+  let A' := A ∩ positivePrefix N q.1.2
+  have hA' : MeasurableSet A' := hA.inter (measurableSet_positivePrefix N _)
+  have he (E : Set (RegenPath.Path N)) :
+      V ∩ (rawFirstCell p m q E ∩ {U | pastProj p m q.1.2 U ∈ A}) =
+        rawFirstCell p m q E ∩ {U | pastProj p m q.1.2 U ∈ A'} := by
+    ext U
+    constructor
+    · rintro ⟨hV', hE, hA''⟩
+      exact ⟨hE,hA'',(seed_mem_iff_positivePrefix N m p q E U hE).mp hV'⟩
+    · rintro ⟨hE,hA'',hpos⟩
+      exact ⟨(seed_mem_iff_positivePrefix N m p q E U hE).mpr hpos,hE,hA''⟩
+  rw [SwarmFB.seedCond_apply SwarmFB.measurableSet_seedSet,
+    SwarmFB.seedCond_apply SwarmFB.measurableSet_seedSet, he B, he univ]
+  rw [first_regeneration_past_factor N m p q hV A' hA' B hB, mul_assoc]
+
+
+theorem seed_regeneration_independence (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (A : (q : LevelTime) → Set (Fin (q.1.2 + 1) → Fin N → ℤ))
+    (hA : ∀ q, MeasurableSet (A q))
+    (B : Set (RegenPath.Path N)) (hB : MeasurableSet B) :
+    let H := ⋃ q : LevelTime, rawFirstCell p m q Set.univ ∩
+      {U | pastProj p m q.1.2 U ∈ A q}
+    let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    μ (H ∩ {U | firstFutureZ p m U ∈ B}) =
+      μ H * (SwarmFB.seedCond (p := p) (m := m) (N := N)).map (posPath p m) B := by
+  dsimp only
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let H (q : LevelTime) := rawFirstCell p m q Set.univ ∩
+      {U : Array N | pastProj p m q.1.2 U ∈ A q}
+  let K (q : LevelTime) := rawFirstCell p m q B ∩
+      {U : Array N | pastProj p m q.1.2 U ∈ A q}
+  have hN₀ : 0 < N := by omega
+  have hV : arrayMeasure N {U : Array N | posPath p m U ∈ strictPos (N := N)} ≠ 0 :=
+    SwarmSeed.strictPos_measure_ne_zero hp₀ hp₁ hm hN
+  have hHd : Pairwise (fun q r => Disjoint (H q) (H r)) := by
+    intro q r hqr
+    exact (pairwise_disjoint_rawFirstCell p m Set.univ hN₀ hqr).mono
+      Set.inter_subset_left Set.inter_subset_left
+  have hKd : Pairwise (fun q r => Disjoint (K q) (K r)) := by
+    intro q r hqr
+    exact (pairwise_disjoint_rawFirstCell p m B hN₀ hqr).mono
+      Set.inter_subset_left Set.inter_subset_left
+  have hHm (q : LevelTime) : MeasurableSet (H q) :=
+    (measurableSet_rawFirstCell p m q MeasurableSet.univ).inter
+      ((measurable_pastProj p m q.1.2 N) (hA q))
+  have hKm (q : LevelTime) : MeasurableSet (K q) :=
+    (measurableSet_rawFirstCell p m q hB).inter
+      ((measurable_pastProj p m q.1.2 N) (hA q))
+  have heq : (⋃ q, H q) ∩ {U | firstFutureZ p m U ∈ B} = ⋃ q, K q := by
+    ext U
+    constructor
+    · rintro ⟨hU,hB'⟩
+      obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hU
+      have hf := firstFutureZ_eq_of_rawFirstCell p m q hN₀ hq.1
+      rw [hf] at hB'
+      have hcell := (mem_rawFirstCell p m q Set.univ U).mp hq.1
+      exact Set.mem_iUnion.mpr ⟨q,(mem_rawFirstCell p m q B U).mpr
+        ⟨hcell.1,hcell.2.1,hB'⟩,hq.2⟩
+    · intro hU
+      obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hU
+      have hcell := (mem_rawFirstCell p m q B U).mp hq.1
+      have hwhole : U ∈ rawFirstCell p m q Set.univ :=
+        (mem_rawFirstCell p m q Set.univ U).mpr ⟨hcell.1,hcell.2.1,Set.mem_univ _⟩
+      refine ⟨Set.mem_iUnion.mpr ⟨q,hwhole,hq.2⟩,?_⟩
+      change firstFutureZ p m U ∈ B
+      rw [firstFutureZ_eq_of_rawFirstCell p m q hN₀ hwhole]
+      exact hcell.2.2
+  change μ ((⋃ q, H q) ∩ {U | firstFutureZ p m U ∈ B}) = _
+  rw [heq, measure_iUnion hKd hKm, measure_iUnion hHd hHm,
+    ← normalizedStrictLaw_eq_seedCond_map, ← ENNReal.tsum_mul_right]
+  exact tsum_congr fun q => seed_regeneration_past_factor N m p q hV (A q) (hA q) B hB
+
 end FirstRegenerationIndependence
 
 
@@ -3166,3 +3296,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.spatial_bilateral_exponential_moment
 
 #print axioms ManuscriptStatements.record_reward_average
+
+#print axioms ManuscriptStatements.seed_regeneration_past_factor
+#print axioms ManuscriptStatements.seed_regeneration_independence
