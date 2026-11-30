@@ -1448,6 +1448,250 @@ theorem group_condExp_inc (J : Finset (Fin N)) (p : ℝ) (hp0 : 1 / 2 < p) (hp1 
             2 * alphaFun p m n i U - 1
           ring)
 
+
+theorem group_condExp_martIncr (J : Finset (Fin N)) {p : ℝ} (hp0 : (1 : ℝ) / 2 < p) (hp1 : p < 1)
+    (m n : ℕ) (i : Fin N) (hi : i ∈ J) :
+    (arrayMeasure N)[ExcOcc.martIncr p m n i | groupFilt J p m n] =ᵐ[arrayMeasure N] 0 := by
+  classical
+  haveI : IsProbabilityMeasure (arrayMeasure N) := arrayMeasure_isProbabilityMeasure N
+  have hαint := ExcOcc.integrable_alphaFun (N := N) hp0 hp1 m n i
+  have hconst1 : Integrable (fun _ : Array N => (1 : ℝ)) (arrayMeasure N) :=
+    integrable_const _
+  have hgint : Integrable (fun U : Array N => 2 * SwarmCross.alphaFun p m n i U - 1)
+      (arrayMeasure N) := (hαint.const_mul 2).sub hconst1
+  have hincint : Integrable (Increment.inc p m n i) (arrayMeasure N) :=
+    (ExcOcc.integrable_pos_cast p m (n + 1) (n + 1) (le_refl _) i).sub
+      (ExcOcc.integrable_pos_cast p m (n + 1) n (by omega) i)
+  have hinc0 := group_condExp_inc (N := N) J p hp0 hp1 (m := m) (n := n) i hi
+  have hinc : (arrayMeasure N)[Increment.inc p m n i | groupFilt J p m n] =ᵐ[arrayMeasure N]
+      (fun U : Array N => 2 * SwarmCross.alphaFun p m n i U - 1) := hinc0
+  have hgm : StronglyMeasurable[groupFilt J p m n]
+      (fun U : Array N => 2 * SwarmCross.alphaFun p m n i U - 1) :=
+    ((((Enl.measurable_alphaFun_enl p m n i).mono (le_sup_left : Enl.enlFilt p m n ≤ groupFilt J p m n) le_rfl).const_mul 2).sub measurable_const).stronglyMeasurable
+  have hg := condExp_of_stronglyMeasurable ((groupFilt J p m).le n) hgm hgint
+  have hsub := condExp_sub hincint hgint (groupFilt J p m n)
+  have hfun : ExcOcc.martIncr p m n i = (fun U : Array N => Increment.inc p m n i U) -
+      (fun U : Array N => 2 * SwarmCross.alphaFun p m n i U - 1) := rfl
+  rw [hfun]
+  filter_upwards [hsub, hinc] with U h1 h2
+  rw [h1, Pi.sub_apply, h2, hg]
+  simp
+
+
+section GroupOccupation
+open Finset SwarmRecordMeas.Actual PaperBlock Loccoord
+variable [Nonempty (Fin N)]
+
+theorem group_stopped_weighted_jump_failure_le_exp
+    {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) (m T : ℕ) (hT : 1 ≤ T)
+    {B ε : ℝ} (hB : 0 < B) (hε : 0 < ε) :
+    ∃ c : ℝ, 0 < c ∧ ∀ᶠ L : ℕ in atTop, ∀ (J : Finset (Fin N)) (σ : Array N → ℕ∞) (f : ℕ → Fin N → Array N → ℝ),
+      (∀ t : ℕ, MeasurableSet[groupFilt J p m t] {U | σ U = (t : ℕ∞)}) →
+      arrayMeasure N {U | σ U = ⊤} = 0 →
+      (∀ n i U, i ∉ J → f n i U = 0) →
+      (∀ n i, Measurable[groupFilt J p m n] (f n i)) →
+      (∀ n i U, |f n i U| ≤ B) →
+      (arrayMeasure N).real {U |
+        ∃ s t : ℕ, (σ U).toNat ≤ s ∧ s ≤ t ∧ t ≤ (σ U).toNat + T * L ∧
+          ε * (L : ℝ) ≤ |∑ u ∈ Finset.Ico s t, weightedJump p m f u U|}
+        ≤ Real.exp (-c * (L : ℝ)) := by
+  let P := arrayMeasure N
+  let A := 2 * (N : ℝ) * B
+  have hN : (0 : ℝ) < N := by
+    simpa only [Fintype.card_fin] using (show (0 : ℝ) < Fintype.card (Fin N) by
+      exact_mod_cast Fintype.card_pos (α := Fin N))
+  have hA : 0 < A := by dsimp only [A]; positivity
+  have hTr : (0 : ℝ) < T := by exact_mod_cast hT
+  let d := ε ^ 2 / (4 * (T : ℝ) * A ^ 2)
+  have hd : 0 < d := by dsimp only [d]; positivity
+  have hpoly := LocSumR1.eventually_poly_mul_exp_le
+    (C := 2 * ((T : ℝ) + 1) ^ 2) (by positivity) hd 2
+  have htop : Tendsto (fun L : ℕ => (L : ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
+  refine ⟨d / 2, half_pos hd, ?_⟩
+  filter_upwards [eventually_ge_atTop (1 : ℕ), htop.eventually hpoly] with L hL hLp
+  intro J σ f hσ hσtop hfzero hf hm
+  let F := groupFilt J p m
+  let Z := weightedJump p m f
+  let Q (n : ℕ) (U : Array N) := ∑ u ∈ Finset.range n, Z u U
+  have hterm (n : ℕ) (i : Fin N) :
+      Measurable[F (n + 1)] (fun U => f n i U * ExcOcc.martIncr p m n i U) :=
+    ((hf n i).mono (F.mono (Nat.le_succ n)) le_rfl).mul
+      ((ExcOcc.stronglyMeasurable_martIncr p m n i).measurable.mono
+        (le_sup_left : Swarming.Enl.enlFilt p m (n+1) ≤ F (n+1)) le_rfl)
+  have habs (n : ℕ) (i : Fin N) (U : Array N) :
+      |f n i U * ExcOcc.martIncr p m n i U| ≤ B * 2 := by
+    rw [abs_mul]
+    exact mul_le_mul (hm n i U) (ExcOcc.martIncr_abs_le hp₀ hp₁ m n i U) (abs_nonneg _) hB.le
+  have hIterm (n : ℕ) (i : Fin N) :
+      Integrable (fun U => f n i U * ExcOcc.martIncr p m n i U) P :=
+    Integrable.of_bound ((hterm n i).mono (F.le _) le_rfl).aestronglyMeasurable (B * 2)
+      (Filter.Eventually.of_forall (fun U => by simpa only [Real.norm_eq_abs] using habs n i U))
+  have hM (n : ℕ) : Measurable[F (n + 1)] (Z n) :=
+    Finset.measurable_sum _ (fun i _ => hterm n i)
+  have hI (n : ℕ) : Integrable (Z n) P :=
+    integrable_finsetSum _ (fun i _ => hIterm n i)
+  have hzero (n : ℕ) : P[Z n | F n] =ᵐ[P] 0 := by
+    have hh (i : Fin N) : P[(fun U => f n i U * ExcOcc.martIncr p m n i U) | F n] =ᵐ[P] 0 := by
+      by_cases hiJ : i ∈ J
+      · have hi : Integrable (ExcOcc.martIncr p m n i) P :=
+          Integrable.of_bound (((ExcOcc.stronglyMeasurable_martIncr p m n i).measurable).mono
+            (F.le _) le_rfl).aestronglyMeasurable 2
+            (Filter.Eventually.of_forall (fun U => by
+              simpa only [Real.norm_eq_abs] using ExcOcc.martIncr_abs_le hp₀ hp₁ m n i U))
+        have he := condExp_mul_of_stronglyMeasurable_left (hf n i).stronglyMeasurable
+          (hIterm n i) hi
+        filter_upwards [he, group_condExp_martIncr J hp₀ hp₁ m n i hiJ] with U hU hV
+        change P[f n i * ExcOcc.martIncr p m n i | F n] U = 0
+        rw [hU, Pi.mul_apply, hV, Pi.zero_apply, mul_zero]
+      · have he : (fun U => f n i U * ExcOcc.martIncr p m n i U) = (0 : Array N → ℝ) := by
+          funext U
+          simp [hfzero n i U hiJ]
+        rw [he, condExp_zero]
+    have he := condExp_finsetSum (m := F n) (μ := P) (s := (Finset.univ : Finset (Fin N)))
+      (fun i _ => hIterm n i)
+    rw [show Z n = ∑ i, (fun U => f n i U * ExcOcc.martIncr p m n i U) by
+      ext U
+      simp only [Z, weightedJump, Finset.sum_apply]]
+    refine he.trans ?_
+    filter_upwards [ae_all_iff.2 hh] with U hU
+    simp only [Finset.sum_apply, hU, Pi.zero_apply, Finset.sum_const_zero]
+  have hQm (n : ℕ) : StronglyMeasurable[F n] (Q n) :=
+    (Finset.measurable_sum _ fun t ht => (hM t).mono
+      (F.mono (Nat.lt_iff_add_one_le.mp (Finset.mem_range.mp ht))) le_rfl).stronglyMeasurable
+  have hQi (n : ℕ) : Integrable (Q n) P := integrable_finsetSum _ (fun t _ => hI t)
+  have hincr (n : ℕ) : StoppedWindow.increments Q n = Z n := by
+    ext U
+    simp [StoppedWindow.increments_apply, Q, Finset.sum_range_succ]
+  have hbound (n : ℕ) (U : Array N) : |Q (n + 1) U - Q n U| ≤ A := by
+    change |StoppedWindow.increments Q n U| ≤ A
+    rw [hincr]
+    calc
+      _ ≤ ∑ i : Fin N, |f n i U * ExcOcc.martIncr p m n i U| := Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ _i : Fin N, B * 2 := Finset.sum_le_sum fun i _ => habs n i U
+      _ = _ := by simp [A, mul_comm, mul_left_comm]
+  have hL₀ : (0 : ℝ) < L := by exact_mod_cast hL
+  have hstp := StoppedWindow.measureReal_stoppedWindow_le_of_enat
+    (μ := P) (ℱ := F) (Q := Q) (τ := σ)
+    hQm hQi (fun n => by rw [hincr]; exact hzero n) hA hbound hσ hσtop
+    (Nat.mul_le_mul hT hL) (mul_pos hε hL₀)
+  refine (measureReal_mono ?_).trans (hstp.trans ?_)
+  · rintro U ⟨s, t, hs, hst, ht, hb⟩
+    exact ClockLocMove.mem_stoppedWindow_of_pair (Q := Q) hs hst ht (by
+      simpa only [Q, Finset.sum_Ico_eq_sub _ hst] using hb)
+  · have he : (ε * (L : ℝ)) ^ 2 / (4 * ((T * L : ℕ) : ℝ) * A ^ 2) = d * (L : ℝ) := by
+      push_cast
+      dsimp only [d]
+      field_simp
+    have hlen : ((T * L : ℕ) : ℝ) + 1 ≤ ((T : ℝ) + 1) * L := by
+      push_cast
+      have hLr : (1 : ℝ) ≤ L := by exact_mod_cast hL
+      linarith
+    calc
+      _ ≤ 2 * (((T : ℝ) + 1) * L) ^ 2 * Real.exp (-d * (L : ℝ)) := by
+        rw [neg_div, he, neg_mul]
+        gcongr
+      _ = 2 * ((T : ℝ) + 1) ^ 2 * (L : ℝ) ^ 2 * Real.exp (-d * (L : ℝ)) := by ring
+      _ ≤ _ := hLp
+
+
+
+theorem outside_minimum_occupation_failure_le_exp
+    {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) {m : ℕ} (hmN : m < N) :
+    ∃ C : ℝ, 0 < C ∧ ∀ T : ℕ, 1 ≤ T → ∀ {ε : ℝ}, 0 < ε →
+      ∃ c : ℝ, 0 < c ∧ ∀ᶠ L : ℕ in atTop,
+        ∀ (σ : Array N → ℕ∞) (J : Finset (Fin N)) (hJ : J.Nonempty)
+          (S : Array N → Finset ℤ),
+        (∀ t : ℕ, MeasurableSet[Swarming.Enl.enlFilt p m t] {U | σ U = (t : ℕ∞)}) →
+        arrayMeasure N {U | σ U = ⊤} = 0 →
+        Measurable[readMeas (outsideReads J)] S →
+        (arrayMeasure N).real {U |
+          ∃ s t : ℕ, (σ U).toNat ≤ s ∧ s ≤ t ∧ t ≤ (σ U).toNat + T * L ∧
+            (∀ u ∈ Finset.Ico s t,
+              Xmin p m U J hJ u = RecordDefect.runMin (Xa p m U) u ∧
+              0 ≤ Xmin p m U J hJ u) ∧
+            C * ((S U).card : ℝ) + ε * (L : ℝ) <
+              ∑ u ∈ Finset.Ico s t, (if Xmin p m U J hJ u ∈ S U then (1 : ℝ) else 0)}
+          ≤ Real.exp (-c * (L : ℝ)) := by
+  have hN := Fintype.card_pos (α := Fin N)
+  rw [Fintype.card_fin] at hN
+  have hNr : (0 : ℝ) < N := by exact_mod_cast hN
+  let a := 1 + (p - 1 / 2) / (N : ℝ)
+  have ha : 1 < a := by
+    have h := div_pos (show (0 : ℝ) < p - 1 / 2 by linarith) hNr
+    dsimp only [a]
+    linarith only [h]
+  have ha₀ := zero_lt_one.trans ha
+  have hinv := (inv_lt_one₀ ha₀).mpr ha
+  let B := (a - a⁻¹) / 2 * (1 - a⁻¹)⁻¹
+  have hB : 0 < B := mul_pos (div_pos (by linarith only [ha, hinv]) (by norm_num))
+    (inv_pos.mpr (sub_pos.mpr hinv))
+  let d := 1 - (a + a⁻¹) / 2 + (p - 1 / 2) / (N : ℝ) * (a - a⁻¹)
+  have hd : 0 < d := minimumOccupation_tilt_drift_pos hp₀ hN
+  let e := d / ((N : ℝ) + 1)
+  have he : 0 < e := by dsimp only [e]; positivity
+  refine ⟨e⁻¹, inv_pos.mpr he, ?_⟩
+  intro T hT ε hε
+  obtain ⟨c, hc, hprob⟩ := group_stopped_weighted_jump_failure_le_exp (N := N) hp₀ hp₁ m T hT hB (mul_pos he hε)
+  refine ⟨c, hc, ?_⟩
+  filter_upwards [hprob] with L hL
+  intro σ J hJ S hσ hσtop hS
+  let f (n : ℕ) (i : Fin N) (U : Array N) :=
+    minimumOccupationCoeff a J (S U)
+      (fun j => (trajectory p m U n).pos j) i
+  have hf (n : ℕ) (i : Fin N) : Measurable[groupFilt J p m n] (f n i) := by
+    have hX : Measurable[groupFilt J p m n]
+        (fun U : Array N => fun j : Fin N => (trajectory p m U n).pos j) := by
+      let _ : MeasurableSpace (Array N) := groupFilt J p m n
+      exact measurable_pi_lambda _ (fun j => (Swarming.Enl.enl_pos_measurable p m n le_rfl j).mono
+        (le_sup_left : Swarming.Enl.enlFilt p m n ≤ groupFilt J p m n) le_rfl)
+    let _ : MeasurableSpace (Array N) := groupFilt J p m n
+    exact (measurable_of_countable (fun x : Finset ℤ × (Fin N → ℤ) =>
+      minimumOccupationCoeff a J x.1 x.2 i)).comp ((hS.mono (le_sup_right : readMeas (outsideReads J) ≤ groupFilt J p m n) le_rfl).prodMk hX)
+  have hfB (n : ℕ) (i : Fin N) (U : Array N) : |f n i U| ≤ B :=
+    abs_minimumOccupationCoeff_le ha J _ _ i
+  have hfzero (n : ℕ) (i : Fin N) (U : Array N) (hi : i ∉ J) : f n i U = 0 := by
+    simp [f, minimumOccupationCoeff, hi]
+  refine (measureReal_mono ?_).trans (hL J σ f
+    (fun t => (le_sup_left : Swarming.Enl.enlFilt p m t ≤ groupFilt J p m t) _ (hσ t))
+    hσtop hfzero hf hfB)
+  rintro U ⟨s, t, hs, hst, ht, hcond, hbad⟩
+  let X (u : ℕ) (i : Fin N) := (trajectory p m U u).pos i
+  let V (u : ℕ) := minimumOccupationTest a J (S U) (X u)
+  have hstep (u : ℕ) (hu : u ∈ Finset.Ico s t) : V (u + 1) - V u ≤
+      weightedJump p m f u U - e * (if Xmin p m U J hJ u ∈ S U then 1 else 0) := by
+    obtain ⟨i, hi, hx⟩ := Finset.exists_mem_eq_inf' hJ (X u)
+    change Xmin p m U J hJ u = X u i at hx
+    have hm₀ : 0 ≤ X u i := hx ▸ (hcond u hu).2
+    have hmi (j : Fin N) : X u i ≤ X u j :=
+      (hx.symm.trans (hcond u hu).1).le.trans (RecordDefect.runMin_le (X := Xa p m U) u j)
+    have hex := excited_of_isMin p m U u i hm₀ rfl hmi (show m ≤ N - 1 by omega)
+    have hα (j : Fin N) : (1 : ℝ) / 2 ≤ SwarmCross.alphaFun p m u j U := by
+      unfold SwarmCross.alphaFun currentAlpha rightProbability
+      split <;> linarith
+    have hαi : SwarmCross.alphaFun p m u i U = p := by
+      unfold SwarmCross.alphaFun currentAlpha rightProbability
+      exact if_pos hex
+    have hjump (j : Fin N) : X (u + 1) j = X u j + 1 ∨ X (u + 1) j = X u j - 1 := by
+      rcases ExcOcc.traj_step p m U j u with h | h
+      · exact Or.inl h
+      · exact Or.inr h
+    rw [hx]
+    simpa only [weightedJump, f, V, X, ExcOcc.martIncr, Swarming.Increment.inc] using
+      (minimumOccupationTest_sub_le ha hp₀.le hi (S U) (fun j _ => hmi j) hjump hα hαi hd.le)
+  have hsum := Finset.sum_le_sum (s := Finset.Ico s t) hstep
+  rw [Finset.sum_Ico_sub V hst, Finset.sum_sub_distrib, ← Finset.mul_sum] at hsum
+  have hVs : V s ≤ ((S U).card : ℝ) := (minimumOccupationTest_bounds ha₀ J (S U) (X s)).2
+  have hVt : 0 ≤ V t := (minimumOccupationTest_bounds ha₀ J (S U) (X t)).1
+  have hscale := mul_lt_mul_of_pos_left hbad he
+  rw [mul_add, ← mul_assoc, mul_inv_cancel₀ he.ne', one_mul, ← mul_assoc] at hscale
+  refine ⟨s, t, hs, hst, ht, ?_⟩
+  exact (by linarith only [hsum, hVs, hVt, hscale] :
+    e * ε * (L : ℝ) ≤ ∑ u ∈ Finset.Ico s t, weightedJump p m f u U).trans (le_abs_self _)
+
+
+
+end GroupOccupation
+
 end GroupFiltration
 
 end ManuscriptStatements
@@ -1498,3 +1742,7 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.group_measure_right_piece
 #print axioms ManuscriptStatements.group_condExp_inc
+
+#print axioms ManuscriptStatements.group_condExp_martIncr
+#print axioms ManuscriptStatements.group_stopped_weighted_jump_failure_le_exp
+#print axioms ManuscriptStatements.outside_minimum_occupation_failure_le_exp
