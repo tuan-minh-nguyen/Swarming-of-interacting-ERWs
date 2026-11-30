@@ -72,7 +72,7 @@ manuscript proofs.
 | `maxdistance` | `Swarming.swarm_diameter` | Verified in the principal theorem certificate |
 | `crossing` | `crossing_stopped`, `crossing_at_time` | Verified integrated inequality on measurable stopped events |
 | `transience` | `transience` | Verified convergence and uniform sublinear backward displacement |
-| `ball` | `ballistic` | Verified lower speed bound, with the constant chosen before N |
+| `ball` | `ballistic` | Lower speed bound previously verified; full liminf–limsup inequality with the constant chosen before N awaits verification |
 | `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_bilateral_exponential_moment` | Verified estimates; explicit uniformity and integral/series correspondence checks noted below |
 | `max-spatial-sums` | `spatial_sums` | Verified |
 | `occupation-comparison` | `occupation_comparison` | Verified with exact summation limits and projected potential |
@@ -85,7 +85,7 @@ manuscript proofs.
 | `max-minimum-occupation` | `outside_minimum_occupation_all_scales` | Verified for outside-array measurable random sets and almost surely finite stopping times |
 | `record-tightness` | `record_tightness` | Verified threshold formulation |
 | `regen` | `regeneration_basic`, `first_regeneration_independence`, `seed_regeneration_independence`, `successive_blocks_iid`, `regeneration_path_factor`, `actual_regeneration_paths_iid` | Verified, including actual successive finite path independence |
-| `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `regeneration_basic` | Verified finite-path observation and moment bounds; second moment expressed as a finite nonnegative integral |
+| `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `record_duration_second_moment_integrable`, `regeneration_basic` | Verified finite-path observation and nonnegative moment bounds; ordinary real integrability awaits verification |
 | `max-two-local` | `two_walker_block` | Verified |
 | `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | First verified; ordinary expectation and integrability declaration awaiting verification |
 | `max-trial-lemma` | `max_trial_stopped` | Verified integrated inequality on measurable stopped events |
@@ -110,8 +110,8 @@ manuscript proofs.
 - Record durations are represented by extended natural numbers and converted
   to natural numbers in the finite sums. Their interpretation uses the
   almost-sure finiteness of record times. The verified second-moment bound is
-  finiteness of the nonnegative integral, not an independently audited real
-  integrability declaration.
+  finiteness of the nonnegative integral. The new real integrability declaration
+  awaits verification.
 - The finite regeneration path is represented by its level, duration, and
   path stopped at that duration. The two verified declarations connect the
   existing first-block factorisation to mutual independence of these paths.

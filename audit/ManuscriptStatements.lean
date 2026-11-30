@@ -91,16 +91,19 @@ theorem ballistic (p : ℝ) (m : ℕ) (hp₀ : 1 / 2 < p)
     (hp₁ : p < 1) (hm : 2 ≤ m) :
     ∃ κ : ℝ, 0 < κ ∧ ∀ N : ℕ, 2 ≤ N →
       ∀ᵐ U ∂arrayMeasure N, ∀ i : Fin N,
-        κ ≤ liminf (fun n : ℕ =>
-          ((Swarming.Trajectory.trajectory p m U n).pos i : ℝ) / (n : ℝ)) atTop := by
+        let f := fun n : ℕ =>
+          ((Swarming.Trajectory.trajectory p m U n).pos i : ℝ) / (n : ℝ)
+        κ ≤ liminf f atTop ∧ liminf f atTop ≤ limsup f atTop ∧
+          limsup f atTop ≤ 2 * p - 1 := by
   obtain ⟨κ, hκ, h⟩ := common_speed p m hp₀ hp₁ hm
   refine ⟨κ, hκ, ?_⟩
   intro N hN
-  obtain ⟨v, hv, _, hae⟩ := h N hN
+  obtain ⟨v, hv, hv', hae⟩ := h N hN
   filter_upwards [hae] with U hU
   intro i
-  rw [(hU i).liminf_eq]
-  exact hv
+  dsimp only
+  rw [(hU i).liminf_eq, (hU i).limsup_eq]
+  exact ⟨hv, le_rfl, hv'⟩
 
 -- Proposition diameter: the pathwise diameter divided by time tends to zero.
 theorem sublinear_diameter (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
@@ -3849,6 +3852,42 @@ theorem regeneration_occupation_integrable (N m : ℕ) [Nonempty (Fin N)] (p : �
   · simp [h, Set.indicator_of_mem]
   · simp [h, Set.indicator_of_notMem]
 
+-- The square-duration sum is integrable in the ordinary real-valued sense.
+theorem record_duration_second_moment_integrable (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    Integrable (fun U : Array N =>
+      ∑ r ∈ Finset.range (firstLevel p m U),
+        (((recordDuration (posPath p m U) r).toNat ^ 2 : ℕ) : ℝ))
+      (SwarmFB.seedCond (p := p) (m := m) (N := N)) := by
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let D := firstLevel (N := N) p m
+  let f (r : ℕ) (U : Array N) : ℝ :=
+    (((recordDuration (posPath p m U) r).toNat ^ 2 : ℕ) : ℝ)
+  let F (U : Array N) := ∑ r ∈ Finset.range (D U), f r U
+  change Integrable F μ
+  have hf (r : ℕ) : Measurable (f r) :=
+    (measurable_of_countable (fun e : ℕ∞ => ((e.toNat ^ 2 : ℕ) : ℝ))).comp
+      ((measurable_recordDuration r).comp (measurable_posPath p m N))
+  have hF : Measurable F :=
+    measurable_random_sum D f (measurable_firstLevel (N := N) p m) hf
+  have hnon (r : ℕ) (U : Array N) : 0 ≤ f r U := by
+    dsimp [f]
+    positivity
+  have hFnon (U : Array N) : 0 ≤ F U :=
+    Finset.sum_nonneg (fun r _ => hnon r U)
+  refine ⟨hF.aestronglyMeasurable, ?_⟩
+  rw [hasFiniteIntegral_iff_ofReal (Eventually.of_forall hFnon)]
+  have hEq (U : Array N) : ENNReal.ofReal (F U) =
+      ∑ r ∈ Finset.range (D U),
+        (((recordDuration (posPath p m U) r).toNat ^ 2 : ℕ) : ℝ≥0∞) := by
+    change ENNReal.ofReal (∑ r ∈ Finset.range (D U), f r U) = _
+    rw [ENNReal.ofReal_sum_of_nonneg (fun r _ => hnon r U)]
+    apply Finset.sum_congr rfl
+    intro r hr
+    exact ENNReal.ofReal_natCast _
+  rw [lintegral_congr hEq]
+  exact lt_top_iff_ne_top.mpr (record_duration_second_moment N m p hN hm hp₀ hp₁)
+
 end ExactRecordStatements
 
 end ManuscriptStatements
@@ -3939,3 +3978,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.regeneration_occupation_integrable
 
 #print axioms ManuscriptStatements.spatial_uniform_exponential_moments
+
+#print axioms ManuscriptStatements.record_duration_second_moment_integrable

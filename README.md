@@ -116,7 +116,9 @@ The workflow does not compile the LaTeX manuscript.
   path independence. The remaining declaration in that run concerns
   integrability of the regeneration occupation count. A correction and a
   new joint uniform spatial moment declaration have been submitted.
-  The current audit contains 55 declarations.
+  The current audit contains 56 declarations, including the new real-valued
+  second-moment integrability statement and the strengthened full speed bounds.
+  These changes await verification.
 
 See the [statement-by-statement review](docs/STATEMENT-REVIEW.md) for the
 scope of the checks and the remaining formulation checks. The number of
@@ -128,7 +130,7 @@ To replay the manuscript-statement audit after building the Lean libraries:
 ```bash
 export LEAN_PATH="$(lake env printenv LEAN_PATH)"
 lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
-python3 scripts/check_axioms.py manuscript-statements.log --expect 55
+python3 scripts/check_axioms.py manuscript-statements.log --expect 56
 ```
 
 ## Contributors
