@@ -1022,6 +1022,15 @@ private theorem measurable_minimumOccupationCoeff {N : ℕ}
       minimumOccupationCoeff a J x.1 x.2 i) := by
   exact measurable_of_countable _
 
+-- Keep the composition proof polymorphic in the domain measurable space.
+private theorem measurable_minimumOccupationCoeff_comp {N : ℕ} {Ω : Type*}
+    {M : MeasurableSpace Ω} (a : ℝ) (J : Finset (Fin N)) (i : Fin N)
+    (S : Ω → Finset ℤ) (X : Ω → Fin N → ℤ)
+    (hS : Measurable[M] S) (hX : Measurable[M] X) :
+    Measurable[M] (fun U => minimumOccupationCoeff a J (S U) (X U) i) := by
+  letI : MeasurableSpace Ω := M
+  exact (measurable_minimumOccupationCoeff a J i).comp (hS.prodMk hX)
+
 set_option maxHeartbeats 2000000 in
 theorem stopped_minimum_occupation_failure_le_exp
     {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) {m : ℕ} (hmN : m < N) :
@@ -1071,11 +1080,9 @@ theorem stopped_minimum_occupation_failure_le_exp
         (fun U : Array N => fun j : Fin N => (trajectory p m U n).pos j) := by
       let _ : MeasurableSpace (Array N) := Swarming.Enl.enlFilt (N := N) p m n
       exact measurable_pi_lambda _ (fun j => Swarming.Enl.enl_pos_measurable p m n le_rfl j)
-    let _ : MeasurableSpace (Array N) := Swarming.Enl.enlFilt (N := N) p m n
-    have hpair : Measurable[Swarming.Enl.enlFilt p m n]
-        (fun U : Array N => ((if σ U ≤ n then S U else ∅), fun j : Fin N => (trajectory p m U n).pos j)) :=
-      (hS n).prodMk hX
-    exact (measurable_minimumOccupationCoeff a J i).comp hpair
+    exact measurable_minimumOccupationCoeff_comp (M := Swarming.Enl.enlFilt p m n) a J i
+      (fun U => if σ U ≤ n then S U else ∅)
+      (fun U j => (trajectory p m U n).pos j) (hS n) hX
   have hfB (n : ℕ) (i : Fin N) (U : Array N) : |f n i U| ≤ B :=
     abs_minimumOccupationCoeff_le ha J _ _ i
   refine (measureReal_mono ?_).trans (hL σ f hσ hf hfB)
@@ -1662,13 +1669,10 @@ theorem outside_minimum_occupation_failure_le_exp
       let _ : MeasurableSpace (Array N) := groupFilt J p m n
       exact measurable_pi_lambda _ (fun j => (Swarming.Enl.enl_pos_measurable p m n le_rfl j).mono
         (le_sup_left : Swarming.Enl.enlFilt p m n ≤ groupFilt J p m n) le_rfl)
-    let _ : MeasurableSpace (Array N) := groupFilt J p m n
     have hS' : Measurable[groupFilt J p m n] S :=
       hS.mono (le_sup_right : readMeas (outsideReads J) ≤ groupFilt J p m n) le_rfl
-    have hpair : Measurable[groupFilt J p m n]
-        (fun U : Array N => (S U, fun j : Fin N => (trajectory p m U n).pos j)) :=
-      hS'.prodMk hX
-    exact (measurable_minimumOccupationCoeff a J i).comp hpair
+    exact measurable_minimumOccupationCoeff_comp (M := groupFilt J p m n) a J i S
+      (fun U j => (trajectory p m U n).pos j) hS' hX
   have hfB (n : ℕ) (i : Fin N) (U : Array N) : |f n i U| ≤ B :=
     abs_minimumOccupationCoeff_le ha J _ _ i
   have hfzero (n : ℕ) (i : Fin N) (U : Array N) (hi : i ∉ J) : f n i U = 0 := by
@@ -1952,7 +1956,7 @@ end RecordMoments
 
 section FirstRegenerationIndependence
 
-open RawInitialPathLaw SwarmSeg Swarming.Trajectory
+open RawInitialPathLaw SwarmSeg Swarming.Trajectory SwarmRawTimeStrictSum
 
 -- At a fixed first-regeneration level and time, allow every measurable
 -- condition on the finite path before the regeneration.
@@ -1972,10 +1976,15 @@ theorem first_regeneration_past_factor (N m : ℕ) (p : ℝ)
       arrayMeasure N (rawFirstCell p m q E ∩ {U | pastProj p m q.1.2 U ∈ A}) =
         M * arrayMeasure N {U : Array N | posPath p m U ∈ strictPos (N := N) ∩ E} := by
     have hf := freshlawStrict_past p m q.1.2 (q.1.1 : ℤ) hC hE
-    convert hf using 2
-    ext U
-    simp only [rawFirstCell, Set.mem_inter_iff, Set.mem_setOf_eq, C]
-    tauto
+    have hEq : rawFirstCell p m q E ∩ {U | pastProj p m q.1.2 U ∈ A} =
+        {U | RecordAt p m U q.1.2 (q.1.1 : ℤ) ∧
+          pastProj p m q.1.2 U ∈ C ∧
+          relFuture p m U q.1.2 (q.1.1 : ℤ) ∈ strictPos (N := N) ∩ E} := by
+      ext U
+      simp only [rawFirstCell, Set.mem_inter_iff, Set.mem_setOf_eq, C]
+      tauto
+    rw [hEq]
+    exact hf
   have htotal : arrayMeasure N (rawFirstCell p m q Set.univ ∩
       {U | pastProj p m q.1.2 U ∈ A}) = M * V := by
     simpa only [Set.inter_univ, V] using he Set.univ MeasurableSet.univ
