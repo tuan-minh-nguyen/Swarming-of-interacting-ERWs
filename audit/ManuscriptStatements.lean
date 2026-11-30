@@ -632,7 +632,7 @@ theorem regeneration_basic (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
 
 section Crossing
 
-open Swarming.Trajectory SwarmSpeed SwarmSpeed.Frozen SwarmDischarge SwarmStop
+open Swarming Swarming.Trajectory Swarming.Enl Swarming.StepCross SwarmSpeed SwarmSpeed.Frozen SwarmDischarge SwarmStop SwarmBad
 
 -- Lemma crossing, deterministic time, for every measurable subevent of
 -- the starting-position and already-visited condition, including b0 = 0.
@@ -659,7 +659,7 @@ theorem crossing_at_time (N m : ℕ) (p : ℝ)
     by_contra h
     have hlt : ((s+n : ℕ) : WithTop ℕ) < exitAfterStart p m i b0 b1 s U :=
       lt_of_not_ge h
-    have hinter := trajExit_interior (N := N) (σ := fun _ => (s : WithTop ℕ))
+    have hinter := trajExit_interior (N := N) (i := i) (lo := (b0 : ℤ)) (hi := (b1 : ℤ)+1) (σ := fun _ => (s : WithTop ℕ))
       (U := U) (k := s+n) p m (by exact_mod_cast (Nat.le_add_right s n)) hlt
     omega
   have hne : exitAfterStart p m i b0 b1 s U ≠ ⊤ :=
@@ -801,6 +801,109 @@ theorem spatial_averages (p : ℝ) (m : ℕ) (hp₀ : 1 / 2 < p)
   · rw [(h₂ j).limsup_eq]
     exact (le_abs_self K).trans (le_add_of_nonneg_right zero_le_one)
 
+-- Lemma max-trial: a deterministic duration and the three exponents.
+-- The endpoint event below is contained in the running maximum event.
+section Trials
+open Swarming.Enl
+
+theorem max_trial_stopped (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (hN : 2 ≤ N) :
+    let β : ℕ := if N = 2 then 2 else if m < N then 1 else 3
+    ∃ a C : ℝ, 0 < a ∧ 0 < C ∧ ∀ᶠ L : ℕ in atTop,
+      ∃ d : ℕ, 1 ≤ d ∧ (d : ℝ) ≤ C * (L : ℝ)^3 ∧
+      ∀ (S : Array N → ℕ) (G : Set (Array N)),
+        (∀ n, MeasurableSet[enlMeas p m n] (G ∩ {U | S U = n})) →
+        (∀ U ∈ G, ∃ r : ℤ, RecordAt p m U (S U) r) →
+        Real.exp (-C * (L : ℝ)) * (arrayMeasure N).real G ≤
+          (arrayMeasure N).real (G ∩ {U | ∃ u ≤ d,
+            a * (L : ℝ)^β ≤ pathDiameter (S U + u) (posPath p m U)}) := by
+  dsimp only
+  have hp : 0 < 1 - p := by linarith
+  have hlog : Real.log (1-p) < 0 := Real.log_neg hp (by linarith)
+  have hdet : ∃ a C : ℝ, 0 < a ∧ 0 < C ∧ ∀ᶠ L : ℕ in atTop,
+      ∃ d : ℕ, 1 ≤ d ∧ (d : ℝ) ≤ 5 * (L : ℝ)^3 ∧
+      ∀ (n : ℕ) (G : Set (Array N)), MeasurableSet[enlMeas p m n] G →
+        (∀ U ∈ G, ∃ r : ℤ, RecordAt p m U n r) →
+        Real.exp (-C * (L : ℝ)) * (arrayMeasure N).real G ≤
+          (arrayMeasure N).real (G ∩ {U |
+            a * (L : ℝ)^(if N = 2 then 2 else if m < N then 1 else 3 : ℕ) ≤
+              pathDiameter (n + d) (posPath p m U)}) := by
+    have hd (L : ℕ) (hL : 1 ≤ L) :
+        (↑(4 * L + L^3 : ℕ) : ℝ) ≤ 5 * (L : ℝ)^3 := by
+      have h₁ : (1 : ℝ) ≤ L := by exact_mod_cast hL
+      have h : (L : ℝ) ≤ (L : ℝ)^3 := by
+        simpa only [pow_one] using pow_le_pow_right₀ h₁ (by decide : (1 : ℕ) ≤ 3)
+      push_cast
+      linarith
+    by_cases ht : N = 2
+    · subst N
+      simp only [if_pos rfl]
+      refine ⟨1,16-8*Real.log (1-p),one_pos,by linarith,?_⟩
+      filter_upwards [eventually_ge_atTop (8 : ℕ)] with L hL
+      refine ⟨4*L+L^3,by omega,hd L (by omega),?_⟩
+      intro n G hG hrec
+      have h := two_walker_exp_trial_mass_ge hp₀ hp₁ hm n hL hG hrec
+      apply h.trans (measureReal_mono ?_ (measure_ne_top _ _))
+      rintro U ⟨hU,hD⟩
+      exact ⟨hU,by simpa only [Set.mem_ofPred_eq, one_mul] using
+        (le_add_of_nonneg_right (Nat.cast_nonneg (α := ℝ) L)).trans hD⟩
+    by_cases hl : m < N
+    · simp only [if_neg ht, if_pos hl]
+      refine ⟨1,-2*Real.log (1-p),one_pos,by linarith,?_⟩
+      filter_upwards [eventually_ge_atTop (1 : ℕ)] with L hL
+      have h₁ : (1 : ℝ) ≤ L := by exact_mod_cast hL
+      have hL' : (L : ℝ) ≤ (L : ℝ)^3 := by
+        simpa only [pow_one] using pow_le_pow_right₀ h₁ (by decide : (1 : ℕ) ≤ 3)
+      refine ⟨L,hL,by linarith,?_⟩
+      intro n G hG hrec
+      have h := linear_trial_mass_ge hp₀.le hp₁ hN n L hG (fun U hU i j => by
+        obtain ⟨r,hr⟩ := hrec U hU
+        exact (hr.2 i).trans (hr.2 j).symm)
+      have h' := ENNReal.toReal_mono (measure_ne_top _ _) h
+      rw [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_ofReal hp.le] at h'
+      have he : (1-p)^(L*2) = Real.exp (-(-2*Real.log (1-p))*(L : ℝ)) := by
+        rw [show -(-2*Real.log (1-p))*(L : ℝ) = (↑(L*2 : ℕ) : ℝ)*Real.log (1-p)
+          by push_cast; ring, Real.exp_nat_mul, Real.exp_log hp]
+      rw [he] at h'
+      apply h'.trans (measureReal_mono ?_ (measure_ne_top _ _))
+      rintro U ⟨hU,hD⟩
+      refine ⟨hU,?_⟩
+      change 1*(L : ℝ)^(1 : ℕ) ≤ pathDiameter (n+L) (posPath p m U)
+      change 2*(L : ℝ) ≤ pathDiameter (n+L) (posPath p m U) at hD
+      rw [pow_one]
+      linarith [Nat.cast_nonneg (α := ℝ) L]
+    simp only [if_neg ht,if_neg hl]
+    obtain ⟨n,rfl⟩ := Nat.exists_eq_add_one_of_ne_zero (show N ≠ 0 by omega)
+    obtain ⟨a,C,ha,hC,h⟩ := exists_cubic_trial_mass_ge (N := n) hp₀ hp₁
+      (by omega : 2 ≤ n) (by omega : n+1 ≤ m)
+    refine ⟨a,C,ha,hC,?_⟩
+    filter_upwards [h,eventually_ge_atTop (1 : ℕ)] with L hL h₁
+    exact ⟨4*L+L^3,by omega,hd L h₁,fun t G hG hrec => hL t hG hrec⟩
+  obtain ⟨a,C,ha,hC,h⟩ := hdet
+  refine ⟨a,max C 5,ha,lt_of_lt_of_le hC (le_max_left _ _),?_⟩
+  filter_upwards [h] with L hL
+  obtain ⟨d,hd₀,hd,htrial⟩ := hL
+  refine ⟨d,hd₀,hd.trans (mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)),?_⟩
+  intro S G hG hrec
+  let β : ℕ := if N = 2 then 2 else if m < N then 1 else 3
+  let B (n : ℕ) := {U : Array N | a*(L : ℝ)^β ≤ pathDiameter (n+d) (posPath p m U)}
+  have hs := stopped_trial_mass_ge (μ := arrayMeasure N) (B := B) S
+    (Real.exp_pos (-C*(L : ℝ))).le
+    (fun n => enlMeas_le p m n _ (hG n))
+    (fun n => ((measurable_pathDiameter (n+d)).comp
+      (measurable_posPath p m N)) measurableSet_Ici)
+    (fun n => htrial n _ (hG n) (fun U hU => by
+      have hr := hrec U hU.1
+      have hn : S U = n := hU.2
+      rwa [hn] at hr))
+  refine (mul_le_mul_of_nonneg_right (Real.exp_le_exp.mpr ?_) measureReal_nonneg).trans
+    (hs.trans (measureReal_mono ?_ (measure_ne_top _ _)))
+  · exact mul_le_mul_of_nonneg_right (neg_le_neg (le_max_left _ _)) (Nat.cast_nonneg _)
+  · rintro U ⟨hU,hD⟩
+    exact ⟨hU,d,le_rfl,hD⟩
+
+end Trials
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -841,3 +944,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.crossing_stopped
 
 #print axioms ManuscriptStatements.spatial_averages
+
+#print axioms ManuscriptStatements.max_trial_stopped
