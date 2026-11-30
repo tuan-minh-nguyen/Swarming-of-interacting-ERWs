@@ -3230,7 +3230,8 @@ theorem record_reward_average (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
         intro r hr
         exact Set.indicator_of_mem (show U ∈ A r from Finset.mem_range.mp hr) _
       · intro r hr
-        exact Set.indicator_of_notMem (fun h => hr (Finset.mem_range.mpr h)) _
+        have hnot : U ∉ A r := fun h => hr (Finset.mem_range.mpr h)
+        exact Set.indicator_of_notMem hnot (fun U : Array N => ENNReal.ofReal (Y r U))
     rw [he]
   rw [hi] at hlim
   exact hlim
