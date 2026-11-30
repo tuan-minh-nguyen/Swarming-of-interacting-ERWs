@@ -3600,6 +3600,165 @@ theorem actual_regeneration_paths_iid (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
 
 end ActualRegenerationPaths
 
+
+section ExactRecordStatements
+
+-- A single measurable function of a finite translated record interval.
+-- On paths where either record time is infinite the observation is set to zero.
+noncomputable def finiteRecordReward {N : ℕ}
+    (g : ℕ × RegenPath.Path N → ℝ) (r : ℕ) (X : RegenPath.Path N) : ℝ :=
+  if recordTime X r = ⊤ ∨ recordTime X (r+1) = ⊤ then 0 else
+    g ((recordDuration X r).toNat,
+      fun n i => X ((recordTime X r).toNat + min n (recordDuration X r).toNat) i - (r : ℤ))
+
+private theorem measurable_finiteRecordReward {N : ℕ}
+    (g : ℕ × RegenPath.Path N → ℝ) (hg : Measurable g) (r : ℕ) :
+    Measurable (finiteRecordReward g r) := by
+  have hs := (measurable_of_countable (fun x : ℕ∞ => x.toNat)).comp
+    (measurable_recordTime (N := N) r)
+  have hw := (measurable_of_countable (fun x : ℕ∞ => x.toNat)).comp
+    (measurable_recordDuration (N := N) r)
+  have hP : Measurable (fun X : RegenPath.Path N => fun n i =>
+      X ((recordTime X r).toNat + min n (recordDuration X r).toNat) i - (r : ℤ)) := by
+    refine measurable_pi_lambda _ fun n => measurable_pi_lambda _ fun i => ?_
+    let G : RegenPath.Path N × (ℕ × ℕ) → ℤ :=
+      fun q => q.1 (q.2.1 + min n q.2.2) i
+    have hG : Measurable G := measurable_from_prod_countable_left fun k =>
+      (measurable_pi_apply i).comp (measurable_pi_apply (k.1 + min n k.2))
+    exact (hG.comp (measurable_id.prodMk (hs.prodMk hw))).sub_const (r : ℤ)
+  have hbad : MeasurableSet {X : RegenPath.Path N |
+      recordTime X r = ⊤ ∨ recordTime X (r+1) = ⊤} :=
+    ((measurable_recordTime r) (measurableSet_singleton ⊤)).union
+      ((measurable_recordTime (r+1)) (measurableSet_singleton ⊤))
+  exact measurable_const.piecewise hbad (hg.comp (hw.prodMk hP))
+
+private theorem finiteRecordReward_shift {N : ℕ} (g : ℕ × RegenPath.Path N → ℝ)
+    {X : RegenPath.Path N} {t d : ℕ} (hrec : SwarmChain.pathRec t (d : ℤ) X)
+    (r : ℕ) :
+    finiteRecordReward g r (SwarmChain.pathRel t (d : ℤ) X) =
+      finiteRecordReward g (d+r) X := by
+  let Y := SwarmChain.pathRel t (d : ℤ) X
+  have hs := recordTime_add_eq_of_pathRec hrec r
+  have ht := recordTime_add_eq_of_pathRec hrec (r+1)
+  have hw := recordDuration_pathRel hrec r
+  have hnext : d+r+1 = d+(r+1) := by omega
+  change recordTime X (d+r) = (t : ℕ∞) + recordTime Y r at hs
+  change recordTime X (d+(r+1)) = (t : ℕ∞) + recordTime Y (r+1) at ht
+  change recordDuration Y r = recordDuration X (d+r) at hw
+  change finiteRecordReward g r Y = _
+  unfold finiteRecordReward
+  rw [hnext,hs,ht,hw]
+  simp only [ENat.add_eq_top, ENat.natCast_ne_top, false_or]
+  split_ifs with h
+  · rfl
+  · have hfin : recordTime Y r ≠ ⊤ := fun htop => h (Or.inl htop)
+    rw [ENat.toNat_add (ENat.natCast_ne_top t) hfin, ENat.toNat_natCast]
+    congr 1
+    apply Prod.ext
+    · rfl
+    · funext n i
+      change X (t + ((recordTime Y r).toNat +
+        min n (recordDuration X (d+r)).toNat)) i - (d : ℤ) - (r : ℤ) =
+        X (t + (recordTime Y r).toNat + min n (recordDuration X (d+r)).toNat) i -
+          ((d+r : ℕ) : ℤ)
+      rw [Nat.add_assoc, Nat.cast_add]
+      ring
+
+-- Exact finite-path observation version of Lemma record-average.
+theorem finite_record_reward_cesaro (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (g : ℕ × RegenPath.Path N → ℝ) (hg : Measurable g)
+    (h₀ : ∀ z, 0 ≤ g z) (h₁ : ∀ z, g z ≤ 1) :
+    let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    let D := firstLevel (N := N) p m
+    let F := fun U => ∑ r ∈ Finset.range (D U), finiteRecordReward g r (posPath p m U)
+    let v := fun r => ∫ U, finiteRecordReward g r (posPath p m U) ∂arrayMeasure N
+    let a := (∫ U, F U ∂μ) / (∫ U, (D U : ℝ) ∂μ)
+    Integrable F μ ∧
+      Tendsto (fun R : ℕ => (R : ℝ)⁻¹ * ∑ r ∈ Finset.range R, v r)
+        atTop (nhds a) ∧ a ≤ limsup v atTop := by
+  apply record_reward_cesaro N m p hN hm hp₀ hp₁ (finiteRecordReward g)
+    (measurable_finiteRecordReward g hg)
+  · intro r X
+    unfold finiteRecordReward
+    split_ifs
+    · exact le_rfl
+    · exact h₀ _
+  · intro r X
+    unfold finiteRecordReward
+    split_ifs
+    · norm_num
+    · exact h₁ _
+  · intro X t d hrec r
+    exact finiteRecordReward_shift g hrec r
+
+-- Proposition max-occupation in ordinary expectations, with integrability.
+theorem regeneration_occupation_integrable (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    let β : ℕ := if N = 2 then 2 else if m < N then 1 else 3
+    let F := fun (x : ℝ) (U : Array N) =>
+      ∑ t ∈ Finset.range (firstTime p m U),
+        (if x ≤ pathDiameter t (posPath p m U) then (1 : ℝ) else 0)
+    (∀ x, Integrable (F x) μ) ∧
+      ∃ c : ℝ, 0 < c ∧ ∀ᶠ x : ℝ in atTop,
+        (∫ U, F x U ∂μ) ≤ Real.exp (-c * x ^ (1 / (β : ℝ))) := by
+  dsimp only
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let T := firstTime (N := N) p m
+  let F (x : ℝ) (U : Array N) :=
+    ∑ t ∈ Finset.range (T U), (if x ≤ pathDiameter t (posPath p m U) then (1 : ℝ) else 0)
+  have hT : Measurable T := measurable_firstTime p m
+  have hmeas (x : ℝ) : Measurable (F x) := by
+    let G : Array N × ℕ → ℝ := fun q =>
+      ∑ t ∈ Finset.range q.2, (if x ≤ pathDiameter t (posPath p m q.1) then (1 : ℝ) else 0)
+    have hG : Measurable G := measurable_from_prod_countable_left fun k =>
+      Finset.measurable_sum (Finset.range k) fun t _ =>
+        measurable_const.piecewise
+          (((measurable_pathDiameter t).comp (measurable_posPath p m N)) measurableSet_Ici)
+          measurable_const
+    exact hG.comp (measurable_id.prodMk hT)
+  have hnon (x : ℝ) (U : Array N) : 0 ≤ F x U := by
+    apply Finset.sum_nonneg
+    intro t ht
+    split_ifs <;> norm_num
+  have hiT : Integrable (fun U => (T U : ℝ)) μ :=
+    (regeneration_basic N m p hN hm hp₀ hp₁).2.2.2.2.1
+  have hi (x : ℝ) : Integrable (F x) μ := by
+    apply hiT.mono' (hmeas x).aestronglyMeasurable
+    filter_upwards with U
+    rw [Real.norm_eq_abs, abs_of_nonneg (hnon x U)]
+    calc
+      F x U ≤ ∑ t ∈ Finset.range (T U), (1 : ℝ) := by
+        apply Finset.sum_le_sum
+        intro t ht
+        split_ifs <;> norm_num
+      _ = (T U : ℝ) := by simp
+  refine ⟨hi,?_⟩
+  obtain ⟨c,hc,h⟩ := regeneration_occupation_expectation N m p hN hm hp₀ hp₁
+  refine ⟨c,hc,?_⟩
+  filter_upwards [h] with x hx
+  rw [integral_eq_lintegral_of_nonneg_ae (Eventually.of_forall (hnon x))
+    (hmeas x).aestronglyMeasurable]
+  refine le_trans ?_ hx
+  apply le_of_eq
+  congr 1
+  apply lintegral_congr
+  intro U
+  rw [show ENNReal.ofReal (F x U) =
+      ∑ t ∈ Finset.range (T U), ENNReal.ofReal
+        (if x ≤ pathDiameter t (posPath p m U) then (1 : ℝ) else 0) by
+    apply ENNReal.ofReal_sum_of_nonneg
+    intro t ht
+    split_ifs <;> norm_num]
+  apply Finset.sum_congr rfl
+  intro t ht
+  by_cases h : x ≤ pathDiameter t (posPath p m U)
+  · simp [h, Set.indicator_of_mem]
+  · simp [h, Set.indicator_of_notMem]
+
+end ExactRecordStatements
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -3683,3 +3842,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.actual_regeneration_paths_iid
 
 #print axioms ManuscriptStatements.record_reward_cesaro
+
+#print axioms ManuscriptStatements.finite_record_reward_cesaro
+#print axioms ManuscriptStatements.regeneration_occupation_integrable
