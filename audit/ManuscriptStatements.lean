@@ -3694,7 +3694,17 @@ theorem finite_record_reward_cesaro (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
   · intro X t d hrec r
     exact finiteRecordReward_shift g hrec r
 
+-- Measurability at a fixed time, separated from the random finite sum.
+private theorem measurable_diameter_indicator (N m : ℕ) [Nonempty (Fin N)]
+    (p x : ℝ) (t : ℕ) :
+    Measurable (fun U : Array N => if x ≤ pathDiameter t (posPath p m U)
+      then (1 : ℝ) else 0) := by
+  have h : MeasurableSet {U : Array N | x ≤ pathDiameter t (posPath p m U)} :=
+    ((measurable_pathDiameter t).comp (measurable_posPath p m N)) measurableSet_Ici
+  exact measurable_const.piecewise h measurable_const
+
 -- Proposition max-occupation in ordinary expectations, with integrability.
+set_option maxHeartbeats 2000000 in
 theorem regeneration_occupation_integrable (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
     let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
@@ -3716,9 +3726,7 @@ theorem regeneration_occupation_integrable (N m : ℕ) [Nonempty (Fin N)] (p : �
       ∑ t ∈ Finset.range q.2, (if x ≤ pathDiameter t (posPath p m q.1) then (1 : ℝ) else 0)
     have hG : Measurable G := measurable_from_prod_countable_left fun k =>
       Finset.measurable_sum (Finset.range k) fun t _ =>
-        measurable_const.piecewise
-          (((measurable_pathDiameter t).comp (measurable_posPath p m N)) measurableSet_Ici)
-          measurable_const
+        measurable_diameter_indicator N m p x t
     exact hG.comp (measurable_id.prodMk hT)
   have hnon (x : ℝ) (U : Array N) : 0 ≤ F x U := by
     apply Finset.sum_nonneg
