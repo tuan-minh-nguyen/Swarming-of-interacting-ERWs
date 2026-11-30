@@ -2085,6 +2085,494 @@ theorem separated_group_position_drift (N m : ℕ) (p : ℝ)
 
 end SeparatedGroups
 
+
+section EnlargedGroupDrift
+open ProbabilityTheory Swarming Swarming.Trajectory Swarming.Model SepGroup.Model Cookie SwarmJointDrift SwarmM3 SwarmCross
+open Swarming.Enl (hZpot stepDownInd hZpot_of_nonpos hZpot_of_nonneg)
+variable {N : ℕ}
+
+set_option maxHeartbeats 4000000
+
+private theorem enl_HA_drift_of_subset {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m : ℕ) (n : ℕ)
+    (A : Finset (Fin N)) (i : Fin N) {A₀ : Set (Array N)}
+    (hA₀ : MeasurableSet[posFilt N p m n] A₀)
+    (hsub : A₀ ⊆ {U | 0 ≤ X p m U n i}) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator
+        (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U)
+    =ᵐ[arrayMeasure N]
+      fun U => A₀.indicator
+        (fun U => 1 + (SwarmCross.alphaFun p m n i U - wA p m U n A (X p m U n i).toNat) *
+          (Cookie.hfix (wA p m U n A) (X p m U n i).toNat
+            + Cookie.hprev (wA p m U n A) (X p m U n i).toNat)) U := by
+  classical
+  haveI hprob : IsProbabilityMeasure (arrayMeasure N) := arrayMeasure_isProbabilityMeasure N
+  have hp : 1 / 2 ≤ p := le_of_lt hp0
+  have hp1' : p ≤ 1 := le_of_lt hp1
+  -- adaptedness and bounds of the two restricted potential steps
+  have hupM := measurable_indicator_hZpot_posFilt (N := N) p m n A i hA₀
+  have hdnM := measurable_indicator_hZpot_pred_posFilt (N := N) p m n A i hA₀
+  have hble : ∀ U : Array N, ‖A₀.indicator
+      (fun U => hZpot (hA p m U n A) (X p m U n i)) U‖
+        ≤ 2 * ((n + 1 : ℕ) : ℝ) + 5 := by
+    intro U
+    by_cases hU : U ∈ A₀
+    · rw [Set.indicator_of_mem hU, Real.norm_eq_abs]
+      have h1 := abs_hZpot_le (p := p) (m := m) (n := n) (U := U) (A := A) (M := n) hp hp1'
+        (abs_X_le p m U n i)
+      have h2 : (2 * (n : ℝ) + 5) ≤ 2 * ((n + 1 : ℕ) : ℝ) + 5 := by
+        push_cast
+        linarith
+      linarith
+    · rw [Set.indicator_of_notMem hU]
+      simp only [norm_zero]
+      have : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg n
+      linarith
+  have hblp : ∀ U : Array N, ‖A₀.indicator
+      (fun U => hZpot (hA p m U n A) (X p m U n i - 1)) U‖
+        ≤ 2 * ((n + 1 : ℕ) : ℝ) + 5 := by
+    intro U
+    by_cases hU : U ∈ A₀
+    · rw [Set.indicator_of_mem hU, Real.norm_eq_abs]
+      refine abs_hZpot_le (p := p) (m := m) (n := n) (U := U) (A := A) (M := n + 1) hp hp1' ?_
+      have h := abs_X_le p m U n i
+      rw [abs_le] at h ⊢
+      push_cast
+      omega
+    · rw [Set.indicator_of_notMem hU]
+      simp only [norm_zero]
+      have : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg n
+      linarith
+  -- the enlarged-filtration drift of `Swarming.Enl`
+  have hpf : posFilt N p m n ≤ Swarming.Enl.enlFilt p m n :=
+    (Swarming.Enl.posFilt_le_enlFilt (N := N) p m) n
+  have hA₀E : MeasurableSet[Swarming.Enl.enlFilt p m n] A₀ := hpf A₀ hA₀
+  have hupE : Measurable[Swarming.Enl.enlFilt p m n]
+      (fun U : Array N => A₀.indicator (fun U => hZpot (hA p m U n A) (X p m U n i)) U) :=
+    Measurable.mono hupM hpf le_rfl
+  have hdnE : Measurable[Swarming.Enl.enlFilt p m n]
+      (fun U : Array N => A₀.indicator (fun U => hZpot (hA p m U n A) (X p m U n i - 1)) U) :=
+    Measurable.mono hdnM hpf le_rfl
+  have hE := Swarming.Enl.condExp_drift_of_adapted (N := N) hp0 hp1
+    (m := m) (n := n) (fun U => hA p m U n A) i (A := A₀) hA₀E hupE hdnE
+    (2 * ((n + 1 : ℕ) : ℝ) + 5) (by positivity)
+    (fun U => hble U) (fun U => hblp U)
+  -- translate `Hpot` into the group potential `HA`
+  have htrans : (fun U : Array N => A₀.indicator
+        (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U)
+      =ᵐ[arrayMeasure N] (fun U : Array N => A₀.indicator
+        (fun U => SwarmOcc.Hpot (hA p m U n A) (X p m U (n + 1) i)
+          - SwarmOcc.Hpot (hA p m U n A) (X p m U n i)) U) := by
+    refine Filter.EventuallyEq.of_eq ?_
+    funext U
+    simp only [HA_eq_Hpot]
+  have hE' : condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U : Array N => A₀.indicator
+        (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U)
+      =ᵐ[arrayMeasure N] fun U => A₀.indicator
+        (fun U => SwarmCross.alphaFun p m n i U * hZpot (hA p m U n A) (X p m U n i)
+          - (1 - SwarmCross.alphaFun p m n i U) * hZpot (hA p m U n A) (X p m U n i - 1)) U :=
+    (condExp_congr_ae htrans).trans hE
+  refine hE'.trans (Filter.EventuallyEq.of_eq ?_)
+  funext U
+  by_cases hU : U ∈ A₀
+  · rw [Set.indicator_of_mem hU, Set.indicator_of_mem hU]
+    exact hZpot_rhs_eq hp hp1' m n U A i (hsub hU)
+  · rw [Set.indicator_of_notMem hU, Set.indicator_of_notMem hU]
+
+
+private theorem enl_HA_drift_corr {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m n : ℕ)
+    (A : Finset (Fin N)) (i : Fin N) {A₀ : Set (Array N)}
+    (hA₀ : MeasurableSet[posFilt N p m n] A₀) (hsub : A₀ ⊆ {U | 0 ≤ X p m U n i}) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator
+        (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U)
+    =ᵐ[arrayMeasure N]
+      fun U => A₀.indicator (fun U => 1 + corr p m U n A i) U := by
+  refine (enl_HA_drift_of_subset hp0 hp1 m n A i hA₀ hsub).trans ?_
+  refine Filter.EventuallyEq.of_eq ?_
+  funext U
+  by_cases hU : U ∈ A₀
+  · rw [Set.indicator_of_mem hU, Set.indicator_of_mem hU]
+    simp only [corr, alphaFun_eq_rightProb]
+  · rw [Set.indicator_of_notMem hU, Set.indicator_of_notMem hU]
+
+private theorem enl_condExp_sup'_le (p : ℝ) (m : ℕ) (n : ℕ) {ι : Type*} (s : Finset ι) (hs : s.Nonempty)
+    {f : ι → Array N → ℝ} (hint : ∀ i ∈ s, Integrable (f i) (arrayMeasure N))
+    (hintsup : Integrable (fun U : Array N => s.sup' hs (fun i => f i U)) (arrayMeasure N)) :
+    (fun U : Array N => s.sup' hs (fun i => condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U))
+      ≤ᵐ[arrayMeasure N]
+      condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U : Array N => s.sup' hs (fun i => f i U)) := by
+  have hmono : ∀ i ∈ s, condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i)
+      ≤ᵐ[arrayMeasure N] condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U : Array N => s.sup' hs (fun i => f i U)) := by
+    intro i hi
+    refine condExp_mono (hint i hi) hintsup (Filter.Eventually.of_forall fun U => ?_)
+    exact Finset.le_sup' (fun i => f i U) hi
+  have hall : ∀ᵐ U ∂(arrayMeasure N), ∀ i ∈ s,
+      condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U
+        ≤ condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U : Array N => s.sup' hs (fun i => f i U)) U :=
+    (Finset.eventually_all (I := s) (p := fun i U => condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U
+        ≤ condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U : Array N => s.sup' hs (fun i => f i U)) U)).mpr (fun i hi => hmono i hi)
+  filter_upwards [hall] with U hU
+  exact Finset.sup'_le hs _ (fun i hi => hU i hi)
+
+private theorem enl_condExp_average (p : ℝ) (m : ℕ) (n : ℕ) {ι : Type*} (s : Finset ι) (hs : s.Nonempty)
+    {f : ι → Array N → ℝ} (hint : ∀ i ∈ s, Integrable (f i) (arrayMeasure N)) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U : Array N => Swarming.Group.average s (fun i => f i U))
+      =ᵐ[arrayMeasure N]
+      fun U : Array N => Swarming.Group.average s
+        (fun i => condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U) := by
+  haveI : IsProbabilityMeasure (arrayMeasure N) := arrayMeasure_isProbabilityMeasure N
+  have hcard : ((s.card : ℕ) : ℝ) ≠ 0 := by
+    have := Finset.card_pos.mpr hs
+    exact_mod_cast (Nat.pos_iff_ne_zero.mp this)
+  have hsum_eq : (∑ i ∈ s, f i) = (fun U : Array N => ∑ i ∈ s, f i U) := by
+    funext U
+    rw [Finset.sum_apply]
+  have hsum : condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U : Array N => ∑ i ∈ s, f i U)
+      =ᵐ[arrayMeasure N] fun U : Array N =>
+        ∑ i ∈ s, condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U := by
+    have hsum_eq2 : (∑ i ∈ s, condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i))
+        = (fun U : Array N =>
+            ∑ i ∈ s, condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U) := by
+      funext U
+      rw [Finset.sum_apply]
+    have h := condExp_finset_sum hint (Swarming.Enl.enlFilt p m n)
+    rw [hsum_eq, hsum_eq2] at h
+    exact h
+  have hfun : (fun U : Array N => Swarming.Group.average s (fun i => f i U))
+      = fun U : Array N => ((s.card : ℕ) : ℝ)⁻¹ * ∑ i ∈ s, f i U := by
+    funext U
+    rw [Swarming.Group.average, div_eq_inv_mul]
+  have hfun2 : (fun U : Array N => Swarming.Group.average s
+        (fun i => condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U))
+      = fun U : Array N => ((s.card : ℕ) : ℝ)⁻¹ *
+          ∑ i ∈ s, condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (f i) U := by
+    funext U
+    rw [Swarming.Group.average, div_eq_inv_mul]
+  rw [hfun, hfun2]
+  have hc : (((s.card : ℕ) : ℝ))⁻¹ ≠ 0 := inv_ne_zero hcard
+  have hsmul : condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U : Array N => (((s.card : ℕ) : ℝ))⁻¹ * ∑ i ∈ s, f i U)
+      =ᵐ[arrayMeasure N] fun U : Array N =>
+        (((s.card : ℕ) : ℝ))⁻¹ *
+          condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (fun U : Array N => ∑ i ∈ s, f i U) U := by
+    have h := condExp_smul (𝕜 := ℝ) (μ := arrayMeasure N) (((s.card : ℕ) : ℝ))⁻¹
+      (fun U : Array N => ∑ i ∈ s, f i U) (Swarming.Enl.enlFilt p m n)
+    have h1 : (((s.card : ℕ) : ℝ))⁻¹ • (fun U : Array N => ∑ i ∈ s, f i U)
+        = fun U : Array N => (((s.card : ℕ) : ℝ))⁻¹ * ∑ i ∈ s, f i U := by
+      funext U; rw [Pi.smul_apply, smul_eq_mul]
+    have h2 : (((s.card : ℕ) : ℝ))⁻¹ •
+          condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (fun U : Array N => ∑ i ∈ s, f i U)
+        = fun U : Array N => (((s.card : ℕ) : ℝ))⁻¹ *
+            condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N) (fun U : Array N => ∑ i ∈ s, f i U) U := by
+      funext U; rw [Pi.smul_apply, smul_eq_mul]
+    rw [h1, h2] at h
+    exact h
+  refine hsmul.trans ?_
+  filter_upwards [hsum] with U hU
+  simp only [Pi.mul_apply, hU]
+
+private theorem enl_indicator_HA_next {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m n : ℕ)
+    (A : Finset (Fin N)) (i : Fin N) {A₀ : Set (Array N)}
+    (hA₀ : MeasurableSet[posFilt N p m n] A₀) (hsub : A₀ ⊆ {U | 0 ≤ X p m U n i}) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (fun U => HA p m U n A (X p m U (n + 1) i)) U)
+    =ᵐ[arrayMeasure N]
+      fun U => A₀.indicator
+        (fun U => 1 + corr p m U n A i + HA p m U n A (X p m U n i)) U := by
+  classical
+  have hprob := arrayMeasure_isProbabilityMeasure N
+  haveI := hprob
+  have hp : 1 / 2 ≤ p := le_of_lt hp0
+  have hp1' : p ≤ 1 := le_of_lt hp1
+  have hnext : Integrable (fun U : Array N => HA p m U n A (X p m U (n + 1) i))
+      (arrayMeasure N) := integrable_HA_X hp hp1' m n (n + 1) A i
+  have hnow : Integrable (fun U : Array N => HA p m U n A (X p m U n i))
+      (arrayMeasure N) := integrable_HA_X hp hp1' m n n A i
+  have hS : Integrable (fun U : Array N => A₀.indicator
+      (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U)
+      (arrayMeasure N) := (hnext.sub hnow).indicator (((posFilt N p m).le n) A₀ hA₀)
+  have hN : Integrable (fun U : Array N => A₀.indicator
+      (fun U => HA p m U n A (X p m U n i)) U) (arrayMeasure N) := hnow.indicator (((posFilt N p m).le n) A₀ hA₀)
+  have hsplit : (fun U => A₀.indicator (fun U => HA p m U n A (X p m U (n + 1) i)) U)
+      = fun U => A₀.indicator
+          (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U
+        + A₀.indicator (fun U => HA p m U n A (X p m U n i)) U := by
+    funext U
+    by_cases hU : U ∈ A₀
+    · simp only [Set.indicator_of_mem hU, Pi.add_apply]
+      ring
+    · simp only [Set.indicator_of_notMem hU, Pi.add_apply, add_zero]
+  have hstrong : StronglyMeasurable[Swarming.Enl.enlFilt p m n]
+      (fun U : Array N => A₀.indicator (fun U => HA p m U n A (X p m U n i)) U) :=
+    (((measurable_HA_X_posFilt p m n A i).indicator hA₀).mono ((Swarming.Enl.posFilt_le_enlFilt p m) n) le_rfl).stronglyMeasurable
+  have hpull : condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U : Array N => A₀.indicator (fun U => HA p m U n A (X p m U n i)) U)
+      =ᵐ[arrayMeasure N] fun U => A₀.indicator (fun U => HA p m U n A (X p m U n i)) U :=
+    Filter.EventuallyEq.of_eq
+      (condExp_of_stronglyMeasurable ((Swarming.Enl.enlFilt p m).le n) hstrong hN)
+  have hdrift := enl_HA_drift_corr hp0 hp1 m n A i hA₀ hsub
+  have hlast : (fun U : Array N => A₀.indicator (fun U => 1 + corr p m U n A i) U
+        + A₀.indicator (fun U => HA p m U n A (X p m U n i)) U)
+      = fun U => A₀.indicator
+          (fun U => 1 + corr p m U n A i + HA p m U n A (X p m U n i)) U := by
+    funext U
+    by_cases hU : U ∈ A₀
+    · simp only [Set.indicator_of_mem hU, Pi.add_apply]
+    · simp only [Set.indicator_of_notMem hU, Pi.add_apply, add_zero]
+  calc condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U => A₀.indicator (fun U => HA p m U n A (X p m U (n + 1) i)) U)
+      =ᵐ[arrayMeasure N] condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator
+              (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U
+            + A₀.indicator (fun U => HA p m U n A (X p m U n i)) U) :=
+        condExp_congr_ae (Filter.EventuallyEq.of_eq hsplit)
+    _ =ᵐ[arrayMeasure N] condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator
+              (fun U => HA p m U n A (X p m U (n + 1) i) - HA p m U n A (X p m U n i)) U)
+        + condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator (fun U => HA p m U n A (X p m U n i)) U) :=
+        condExp_add hS hN _
+    _ =ᵐ[arrayMeasure N] (fun U => A₀.indicator (fun U => 1 + corr p m U n A i) U)
+        + (fun U => A₀.indicator (fun U => HA p m U n A (X p m U n i)) U) :=
+        hdrift.add hpull
+    _ =ᵐ[arrayMeasure N] fun U => A₀.indicator
+          (fun U => 1 + corr p m U n A i + HA p m U n A (X p m U n i)) U :=
+        Filter.EventuallyEq.of_eq hlast
+
+private theorem enl_indicator_Anext {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) {A₀ : Set (Array N)}
+    (hA₀ : MeasurableSet[posFilt N p m n] A₀) (hsub : A₀ ⊆ {U | SepSet p m n I J U}) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (Anext p m n I J) U)
+    =ᵐ[arrayMeasure N]
+      fun U => A₀.indicator (fun U => 1 + Cavg p m n I J U + Anow p m n I J U) U := by
+  classical
+  have hprob := arrayMeasure_isProbabilityMeasure N
+  haveI := hprob
+  have hp : 1 / 2 ≤ p := le_of_lt hp0
+  have hp1' : p ≤ 1 := le_of_lt hp1
+  have hsubi : ∀ i ∈ I, A₀ ⊆ {U | 0 ≤ X p m U n i} :=
+    fun i _ U hU => (hsub hU).1 i
+  have hper : ∀ i ∈ I, condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) i)) U)
+      =ᵐ[arrayMeasure N] fun U => A₀.indicator
+        (fun U => 1 + corr p m U n Jᶜ i + HA p m U n Jᶜ (X p m U n i)) U :=
+    fun i hi => enl_indicator_HA_next hp0 hp1 m n Jᶜ i hA₀ (hsubi i hi)
+  have hint : ∀ i ∈ I, Integrable (fun U : Array N =>
+      A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) i)) U) (arrayMeasure N) :=
+    fun i _ => (integrable_HA_X hp hp1' m n (n + 1) Jᶜ i).indicator (((posFilt N p m).le n) A₀ hA₀)
+  have havg := enl_condExp_average (N := N) p m n I hI (f := fun i U =>
+    A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) i)) U) hint
+  calc condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U => A₀.indicator (Anext p m n I J) U)
+      = condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => Swarming.Group.average I
+            (fun i => A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) i)) U)) :=
+        congrArg _ (indicator_average I A₀ (fun i U => HA p m U n Jᶜ (X p m U (n + 1) i)))
+    _ =ᵐ[arrayMeasure N] (fun U => Swarming.Group.average I
+          (fun i => condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+            (fun U => A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) i)) U) U)) := havg
+    _ =ᵐ[arrayMeasure N] (fun U => Swarming.Group.average I
+          (fun i => A₀.indicator
+            (fun U => 1 + corr p m U n Jᶜ i + HA p m U n Jᶜ (X p m U n i)) U)) :=
+        ae_average_congr I hper
+    _ =ᵐ[arrayMeasure N] fun U => A₀.indicator
+          (fun U => 1 + Cavg p m n I J U + Anow p m n I J U) U :=
+        Filter.EventuallyEq.of_eq (indicator_average_add_eq p m n I J hI A₀)
+
+private theorem enl_indicator_Mnext_ge {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m n : ℕ)
+    (I J : Finset (Fin N)) (hJ : J.Nonempty) {A₀ : Set (Array N)}
+    (hA₀ : MeasurableSet[posFilt N p m n] A₀) (hsub : A₀ ⊆ {U | SepSet p m n I J U}) :
+    (fun U => A₀.indicator (Cmax p m n J hJ) U)
+      ≤ᵐ[arrayMeasure N] condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U => A₀.indicator (Mnext p m n J hJ) U) := by
+  classical
+  have hprob := arrayMeasure_isProbabilityMeasure N
+  haveI := hprob
+  have hp : 1 / 2 ≤ p := le_of_lt hp0
+  have hp1' : p ≤ 1 := le_of_lt hp1
+  have hsubj : ∀ j ∈ J, A₀ ⊆ {U | 0 ≤ X p m U n j} := fun j _ U hU => (hsub hU).1 j
+  have hper : ∀ j ∈ J, condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) j)) U)
+      =ᵐ[arrayMeasure N] fun U => A₀.indicator
+        (fun U => 1 + corr p m U n Jᶜ j + HA p m U n Jᶜ (X p m U n j)) U :=
+    fun j hj => enl_indicator_HA_next hp0 hp1 m n Jᶜ j hA₀ (hsubj j hj)
+  have hint : ∀ j ∈ J, Integrable (fun U : Array N =>
+      A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) j)) U) (arrayMeasure N) :=
+    fun j _ => (integrable_HA_X hp hp1' m n (n + 1) Jᶜ j).indicator
+      (((posFilt N p m).le n) A₀ hA₀)
+  have hmeas : ∀ j ∈ J, Measurable (fun U : Array N =>
+      A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) j)) U) :=
+    fun j _ => (measurable_HA_random_site p m n Jᶜ (fun U => X p m U (n + 1) j)
+      (measurable_X_ambient p m (n + 1) j) (n + 1)
+      (fun U => SwarmM3.abs_X_le p m U (n + 1) j)).indicator
+      (((posFilt N p m).le n) A₀ hA₀)
+  have hintsup : Integrable (fun U : Array N =>
+      J.sup' hJ (fun j => A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) j)) U))
+      (arrayMeasure N) :=
+    integrable_sup'_fun J hJ hint hmeas
+  have hsup := enl_condExp_sup'_le (N := N) p m n J hJ hint hintsup
+  have hLHS : (fun U => A₀.indicator (Cmax p m n J hJ) U)
+      =ᵐ[arrayMeasure N] (fun U => J.sup' hJ (fun j =>
+        condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) j)) U) U)) := by
+    have h1 : (fun U => J.sup' hJ (fun j =>
+        condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) j)) U) U))
+        =ᵐ[arrayMeasure N] (fun U => J.sup' hJ (fun j => A₀.indicator
+          (fun U => 1 + corr p m U n Jᶜ j + HA p m U n Jᶜ (X p m U n j)) U)) :=
+      ae_sup'_congr J hJ hper
+    have h2 : (fun U => J.sup' hJ (fun j => A₀.indicator
+          (fun U => 1 + corr p m U n Jᶜ j + HA p m U n Jᶜ (X p m U n j)) U))
+        = fun U => A₀.indicator (Cmax p m n J hJ) U :=
+      (indicator_sup' J hJ A₀
+        (fun j U => 1 + corr p m U n Jᶜ j + HA p m U n Jᶜ (X p m U n j))).symm
+    exact (Filter.EventuallyEq.of_eq h2).symm.trans h1.symm
+  have hRHS : condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => J.sup' hJ (fun j =>
+        A₀.indicator (fun U => HA p m U n Jᶜ (X p m U (n + 1) j)) U))
+      =ᵐ[arrayMeasure N] condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U => A₀.indicator (Mnext p m n J hJ) U) := by
+    refine condExp_congr_ae (Filter.EventuallyEq.of_eq ?_)
+    exact (indicator_sup' J hJ A₀ (fun j U => HA p m U n Jᶜ (X p m U (n + 1) j))).symm
+  refine hLHS.le.trans ?_
+  refine hsup.trans_eq ?_
+  exact hRHS
+
+private theorem enl_indicator_drift_le_cavg {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) (hJ : J.Nonempty)
+    {A₀ : Set (Array N)} (hA₀ : MeasurableSet[posFilt N p m n] A₀)
+    (hsub : A₀ ⊆ {U | SepSet p m n I J U}) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (fun U => Anext p m n I J U - Mnext p m n J hJ U
+        - WA p m U n I J hI hJ) U)
+    ≤ᵐ[arrayMeasure N] fun U => A₀.indicator (fun U => Cavg p m n I J U) U := by
+  classical
+  have hprob := arrayMeasure_isProbabilityMeasure N
+  haveI := hprob
+  have hp : 1 / 2 ≤ p := le_of_lt hp0
+  have hp1' : p ≤ 1 := le_of_lt hp1
+  have hAn : Integrable (Anext p m n I J) (arrayMeasure N) := integrable_Anext hp hp1' m n I J
+  have hMn : Integrable (Mnext p m n J hJ) (arrayMeasure N) := integrable_Mnext hp hp1' m n J hJ
+  have hWA : Integrable (fun U => WA p m U n I J hI hJ) (arrayMeasure N) := by
+    have h := (integrable_Anow hp hp1' m n I J).sub (integrable_Mnow hp hp1' m n J hJ)
+    have heq : (fun U => WA p m U n I J hI hJ)
+        = fun U => Anow p m n I J U - Mnow p m n J hJ U := funext fun U => WA_eq p m U n I J hI hJ
+    rw [heq]
+    exact h
+  have hx : Integrable (fun U => A₀.indicator (Anext p m n I J) U) (arrayMeasure N) :=
+    hAn.indicator (((posFilt N p m).le n) A₀ hA₀)
+  have hy : Integrable (fun U => A₀.indicator (Mnext p m n J hJ) U) (arrayMeasure N) :=
+    hMn.indicator (((posFilt N p m).le n) A₀ hA₀)
+  have hz : Integrable (fun U => A₀.indicator (fun U => WA p m U n I J hI hJ) U) (arrayMeasure N) :=
+    hWA.indicator (((posFilt N p m).le n) A₀ hA₀)
+  -- the a.e. decomposition
+  have h1 : condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (fun U => Anext p m n I J U - Mnext p m n J hJ U
+        - WA p m U n I J hI hJ) U)
+      =ᵐ[arrayMeasure N] (condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator (Anext p m n I J) U))
+        - (condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator (Mnext p m n J hJ) U))
+        - (condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+          (fun U => A₀.indicator (fun U => WA p m U n I J hI hJ) U)) := by
+    refine (condExp_congr_ae (Filter.EventuallyEq.of_eq
+      (indicator_triple_eq p m n I J hI hJ A₀))).trans ?_
+    exact condExp_sub_sub (F := Swarming.Enl.enlFilt p m n) hx hy hz
+  have h2 := enl_indicator_Anext hp0 hp1 m n I J hI hA₀ hsub
+  have h3 := enl_indicator_Mnext_ge hp0 hp1 m n I J hJ hA₀ hsub
+  have h4 : condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+        (fun U => A₀.indicator (fun U => WA p m U n I J hI hJ) U)
+      =ᵐ[arrayMeasure N] fun U => A₀.indicator (fun U => WA p m U n I J hI hJ) U :=
+    Filter.EventuallyEq.of_eq (condExp_of_stronglyMeasurable ((Swarming.Enl.enlFilt p m).le n)
+      (((measurable_WA_posFilt p m n I J hI hJ).indicator hA₀).mono ((Swarming.Enl.posFilt_le_enlFilt p m) n) le_rfl).stronglyMeasurable hz)
+  have h5 : (fun U => A₀.indicator (fun U => 1 + Cavg p m n I J U + Anow p m n I J U) U
+        - A₀.indicator (Cmax p m n J hJ) U
+        - A₀.indicator (fun U => WA p m U n I J hI hJ) U)
+      ≤ᵐ[arrayMeasure N] fun U => A₀.indicator (fun U => Cavg p m n I J U) U := by
+    refine Filter.Eventually.of_forall fun U => ?_
+    by_cases hU : U ∈ A₀
+    · simp only [Set.indicator_of_mem hU]
+      exact pointwise_key hp hp1' m n U I J hI hJ (hsub hU)
+    · simp only [Set.indicator_of_notMem hU]
+      norm_num
+  exact le_of_ae_decomp h1 h2 h3 h4 h5
+
+private theorem enl_indicator_WA_drift_le_cavg {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) (hJ : J.Nonempty)
+    {A₀ : Set (Array N)} (hA₀ : MeasurableSet[posFilt N p m n] A₀)
+    (hsub : A₀ ⊆ {U | SepSet p m n I J U}) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (fun U => WA p m U (n + 1) I J hI hJ
+        - WA p m U n I J hI hJ) U)
+    ≤ᵐ[arrayMeasure N] fun U => A₀.indicator (fun U => Cavg p m n I J U) U := by
+  classical
+  have hprob := arrayMeasure_isProbabilityMeasure N
+  haveI := hprob
+  have hp : 1 / 2 ≤ p := le_of_lt hp0
+  have hp1' : p ≤ 1 := le_of_lt hp1
+  have hsplit := integrable_WA hp hp1' m (n + 1) I J hI hJ
+  have hWa : Integrable (fun U => WA p m U n I J hI hJ) (arrayMeasure N) :=
+    integrable_WA hp hp1' m n I J hI hJ
+  have hAn : Integrable (Anext p m n I J) (arrayMeasure N) := integrable_Anext hp hp1' m n I J
+  have hMn : Integrable (Mnext p m n J hJ) (arrayMeasure N) := integrable_Mnext hp hp1' m n J hJ
+  have hint1 : Integrable (fun U => A₀.indicator (fun U => WA p m U (n + 1) I J hI hJ
+      - WA p m U n I J hI hJ) U) (arrayMeasure N) :=
+    (hsplit.sub hWa).indicator (((posFilt N p m).le n) A₀ hA₀)
+  have hint2 : Integrable (fun U => A₀.indicator (fun U => Anext p m n I J U
+      - Mnext p m n J hJ U - WA p m U n I J hI hJ) U) (arrayMeasure N) :=
+    ((hAn.sub hMn).sub hWa).indicator (((posFilt N p m).le n) A₀ hA₀)
+  exact (condExp_mono hint1 hint2 (indicator_WA_step_le hp hp1' m n I J hI hJ hsub)).trans
+    (enl_indicator_drift_le_cavg hp0 hp1 m n I J hI hJ hA₀ hsub)
+
+private theorem enl_indicator_WA_drift_le_zero {p : ℝ} (hp0 : 1 / 2 < p) (hp1 : p < 1) (m n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) (hJ : J.Nonempty) (hid : Disjoint I J)
+    {A₀ : Set (Array N)} (hA₀ : MeasurableSet[posFilt N p m n] A₀)
+    (hsub : A₀ ⊆ {U | SepSet p m n I J U}) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => A₀.indicator (fun U => WA p m U (n + 1) I J hI hJ
+        - WA p m U n I J hI hJ) U)
+    ≤ᵐ[arrayMeasure N] 0 := by
+  refine (enl_indicator_WA_drift_le_cavg hp0 hp1 m n I J hI hJ hA₀ hsub).trans ?_
+  refine Filter.Eventually.of_forall fun U => ?_
+  change A₀.indicator (fun U => Cavg p m n I J U) U ≤ (0 : ℝ)
+  by_cases hU : U ∈ A₀
+  · rw [Set.indicator_of_mem hU]
+    exact cavg_nonpos (le_of_lt hp0) (le_of_lt hp1) m n U I J hI hid (hsub hU)
+  · rw [Set.indicator_of_notMem hU]
+
+
+-- Proposition group: conditional drift with the revealed uniforms included.
+theorem separated_group_enlarged_strict (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) (hJ : J.Nonempty) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => ({U | Sep p m U n I J}).indicator
+        (fun U => WA p m U (n + 1) I J hI hJ - WA p m U n I J hI hJ) U)
+    ≤ᵐ[arrayMeasure N] fun U => ({U | Sep p m U n I J}).indicator
+        (fun U => Cavg p m n I J U) U :=
+  enl_indicator_WA_drift_le_cavg hp₀ hp₁ m n I J hI hJ
+    (measurableSet_sepSet p m n I J) (fun _ h => h)
+
+theorem separated_group_enlarged_drift (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (n : ℕ)
+    (I J : Finset (Fin N)) (hI : I.Nonempty) (hJ : J.Nonempty) (hid : Disjoint I J) :
+    condExp (Swarming.Enl.enlFilt p m n) (arrayMeasure N)
+      (fun U => ({U | Sep p m U n I J}).indicator
+        (fun U => WA p m U (n + 1) I J hI hJ - WA p m U n I J hI hJ) U)
+    ≤ᵐ[arrayMeasure N] 0 :=
+  enl_indicator_WA_drift_le_zero hp₀ hp₁ m n I J hI hJ hid
+    (measurableSet_sepSet p m n I J) (fun _ h => h)
+
+end EnlargedGroupDrift
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -2148,3 +2636,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.separated_group_gap
 #print axioms ManuscriptStatements.group_potential_comparison
 #print axioms ManuscriptStatements.separated_group_position_drift
+
+#print axioms ManuscriptStatements.separated_group_enlarged_strict
+#print axioms ManuscriptStatements.separated_group_enlarged_drift
