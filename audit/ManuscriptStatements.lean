@@ -4031,6 +4031,22 @@ theorem record_trial_conditional (N m : ℕ) (p : ℝ)
   rw [he] at h
   exact h
 
+-- Measurability of a countable choice of measurable functions.
+private theorem measurable_nat_index {Ω E : Type*} [MeasurableSpace Ω]
+    [MeasurableSpace E] (S : Ω → ℕ) (hS : Measurable S)
+    (f : ℕ → Ω → E) (hf : ∀ n, Measurable (f n)) :
+    Measurable (fun U => f (S U) U) := by
+  let F : Ω × ℕ → E := fun q => f q.2 q.1
+  have hF : Measurable F := measurable_from_prod_countable_left fun n => hf n
+  exact hF.comp (measurable_id.prodMk hS)
+
+private theorem nat_stopping_slice_eq {Ω : Type*} (S : Ω → ℕ) (n : ℕ) :
+    {U : Ω | S U = n} = {U : Ω | (S U : WithTop ℕ) = (n : WithTop ℕ)} := by
+  ext U
+  change S U = n ↔ (S U : WithTop ℕ) = (n : WithTop ℕ)
+  exact ⟨fun e => congrArg (fun k : ℕ => (k : WithTop ℕ)) e,
+    fun e => WithTop.coe_injective e⟩
+
 -- The large-diameter trial in conditional probability form, on the
 -- stopped event where the initial time is a record.
 theorem max_trial_conditional (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
@@ -4061,12 +4077,7 @@ theorem max_trial_conditional (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
   let B : Set (Array N) := {V | ∃ u ≤ d,
     a * (L : ℝ)^β ≤ pathDiameter (S V + u) (posPath p m V)}
   have hslice (n : ℕ) : MeasurableSet[enlFilt p m n] {U : Array N | S U = n} := by
-    have he : {U : Array N | S U = n} =
-        {U : Array N | (S U : WithTop ℕ) = (n : WithTop ℕ)} := by
-      ext U
-      exact ⟨fun e => congrArg (fun k : ℕ => (k : WithTop ℕ)) e,
-        WithTop.coe_injective⟩
-    rw [he]
+    rw [nat_stopping_slice_eq S n]
     exact hS.measurableSet_eq_of_countable n
   have hSm : Measurable S := by
     intro t ht
@@ -4078,11 +4089,9 @@ theorem max_trial_conditional (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
       (enlFilt (N := N) p m).le n _ (hslice n)
   have hmD (u : ℕ) : Measurable (fun V : Array N =>
       pathDiameter (S V + u) (posPath p m V)) := by
-    let F : Array N × ℕ → ℝ := fun q =>
-      pathDiameter (q.2 + u) (posPath p m q.1)
-    have hF : Measurable F := measurable_from_prod_countable_left fun n =>
-      (measurable_pathDiameter (n+u)).comp (measurable_posPath p m N)
-    exact hF.comp (measurable_id.prodMk hSm)
+    exact measurable_nat_index S hSm
+      (fun n V => pathDiameter (n+u) (posPath p m V))
+      (fun n => (measurable_pathDiameter (n+u)).comp (measurable_posPath p m N))
   have hB : MeasurableSet B := by
     have he : B = ⋃ u : ℕ, ⋃ (_ : u ≤ d),
         {V : Array N | a * (L : ℝ)^β ≤ pathDiameter (S V + u) (posPath p m V)} := by
@@ -4101,12 +4110,7 @@ theorem max_trial_conditional (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     have hHG : MeasurableSet[hS.measurableSpace] (H ∩ G) := hH.inter hG
     have hs (n : ℕ) : MeasurableSet[enlMeas p m n]
         ((H ∩ G) ∩ {U : Array N | S U = n}) := by
-      have he : {U : Array N | S U = n} =
-          {U : Array N | (S U : WithTop ℕ) = (n : WithTop ℕ)} := by
-        ext U
-        exact ⟨fun e => congrArg (fun k : ℕ => (k : WithTop ℕ)) e,
-          WithTop.coe_injective⟩
-      rw [he]
+      rw [nat_stopping_slice_eq S n]
       exact (hS.measurableSet_inter_eq_iff (H ∩ G) n).mp
         (hHG.inter (hS.measurableSet_eq_of_countable' n))
     have hb := htrial S (H ∩ G) hs (fun U hU => hrec U hU.2)
@@ -4123,7 +4127,9 @@ theorem max_trial_conditional (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     (measurable_const.indicator hG).stronglyMeasurable
   rw [condExp_of_stronglyMeasurable hS.measurableSpace_le hfm hfi] at hc
   filter_upwards [hc] with U hU hUG
-  simpa only [f, Set.indicator_of_mem hUG] using hU
+  change f U ≤ μ[g | hS.measurableSpace] U at hU
+  rw [show f U = c from Set.indicator_of_mem hUG _] at hU
+  exact hU
 
 open Swarming Swarming.Trajectory Swarming.StepCross SwarmSpeed
   SwarmSpeed.Frozen SwarmDischarge SwarmStop SwarmBad in
@@ -4151,9 +4157,7 @@ theorem crossing_conditional (N m : ℕ) (p : ℝ)
   let F (U : Array N) := R (windowWeight p m j U) b0 b1
   have hs (s : ℕ) : E s = {U : Array N |
       (S U : WithTop ℕ) = (s : WithTop ℕ)} := by
-    ext U
-    exact ⟨fun h => congrArg (fun k : ℕ => (k : WithTop ℕ)) h,
-      WithTop.coe_injective⟩
+    exact nat_stopping_slice_eq S s
   have hs₀ (s : ℕ) : MeasurableSet[enlFilt p m s] (E s) := by
     rw [hs s]
     exact hS.measurableSet_eq_of_countable s
@@ -4170,11 +4174,11 @@ theorem crossing_conditional (N m : ℕ) (p : ℝ)
       (enlFilt (N := N) p m).le s _ (hs₀ s)
   have hpos (n : ℕ) : Measurable (fun V : Array N =>
       (trajectory p m V (S V+n)).pos i) := by
-    let f : Array N × ℕ → ℤ := fun q => (trajectory p m q.1 (q.2+n)).pos i
-    have hf : Measurable f := measurable_from_prod_countable_left fun s =>
-      ((measurable_pi_apply i).comp (measurable_pi_apply (s+n))).comp
-        (measurable_posPath p m N)
-    exact hf.comp (measurable_id.prodMk hSmeas)
+    change Measurable (fun V : Array N => posPath p m V (S V+n) i)
+    exact measurable_nat_index S hSmeas
+      (fun s V => posPath p m V (s+n) i)
+      (fun s => ((measurable_pi_apply i).comp (measurable_pi_apply (s+n))).comp
+        (measurable_posPath p m N))
   have hB : MeasurableSet B := by
     have he : B = ⋃ n : ℕ,
         {V : Array N | (trajectory p m V (S V+n)).pos i = (b0 : ℤ)} ∩
@@ -4238,9 +4242,13 @@ theorem crossing_conditional (N m : ℕ) (p : ℝ)
         by_cases hUA : U ∈ A <;>
         simp_all only [Set.indicator_of_mem, Set.indicator_of_notMem, Set.mem_inter_iff,
           true_and, false_and, not_false_eq_true]
-    rw [hEq, hs s]
-    exact (hS.measurableSet_inter_eq_iff _ s).mpr
+    rw [hEq]
+    have htest : MeasurableSet[enlFilt p m s]
+        (((A ∩ E s).indicator (fun V : Array N => R (revealedWF p m j s V) b0 b1) ⁻¹' t) ∩
+          {U : Array N | (S U : WithTop ℕ) = (s : WithTop ℕ)}) :=
       (((hR.indicator hAs) ht).inter (hS.measurableSet_eq_of_countable s))
+    have htest' := (hS.measurableSet_inter_eq_iff _ s).mpr htest
+    simpa only [← hs s] using htest'
   have horder := condExp_le_of_tests hS.measurableSpace_le μ f g hfi hgi (by
     intro H hH
     have hHA : MeasurableSet[hS.measurableSpace] (H ∩ A) := hH.inter hA
