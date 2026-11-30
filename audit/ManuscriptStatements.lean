@@ -706,6 +706,65 @@ theorem crossing_at_time (N m : ℕ) (p : ℝ)
     rw [Nat.cast_add, Nat.cast_one, hcur] at he
     exact hprev k (by omega) he
 
+
+-- Lemma crossing in integrated form at an arbitrary finite stopping time.
+-- Its time slices are measured in the enlarged filtration.
+theorem crossing_stopped (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (i j : Fin N) (hij : i ≠ j)
+    (b0 b1 : ℕ) (hb : b0 < b1) (S : Array N → ℕ) (A : Set (Array N))
+    (hA : ∀ s, MeasurableSet[Swarming.Enl.enlFilt p m s] (A ∩ {U | S U = s}))
+    (hsub : ∀ U ∈ A, badPos p m U i j (b1 : ℤ) (S U)) :
+    (arrayMeasure N).real ({U : Array N |
+      ∃ n : ℕ, (trajectory p m U (S U+n)).pos i = (b0 : ℤ) ∧
+        ∀ k < n, (trajectory p m U (S U+k)).pos i ≠ (b1 : ℤ)+1} ∩ A) ≤
+      ∫ U in A, R (windowWeight p m j U) b0 b1 ∂(arrayMeasure N) := by
+  classical
+  let μ := arrayMeasure N
+  let E (s : ℕ) := A ∩ {U | S U = s}
+  let C (s : ℕ) := {U : Array N |
+      ∃ n : ℕ, (trajectory p m U (s+n)).pos i = (b0 : ℤ) ∧
+        ∀ k < n, (trajectory p m U (s+k)).pos i ≠ (b1 : ℤ)+1} ∩ E s
+  let B := {U : Array N |
+      ∃ n : ℕ, (trajectory p m U (S U+n)).pos i = (b0 : ℤ) ∧
+        ∀ k < n, (trajectory p m U (S U+k)).pos i ≠ (b1 : ℤ)+1} ∩ A
+  let F (U : Array N) := R (windowWeight p m j U) b0 b1
+  have hE (s : ℕ) : MeasurableSet (E s) := (Swarming.Enl.enlFilt (N := N) p m).le s _ (hA s)
+  have hEeq : (⋃ s, E s) = A := by
+    ext U
+    simp [E, ← Set.inter_iUnion]
+  have hd : Pairwise (fun s t => Disjoint (E s) (E t)) := by
+    intro s t hne
+    exact Set.disjoint_left.mpr (fun U hs ht => hne (hs.2.symm.trans ht.2))
+  have hBsub : B ⊆ ⋃ s, C s := by
+    rintro U ⟨hU,hUA⟩
+    exact Set.mem_iUnion.mpr ⟨S U,hU,hUA,rfl⟩
+  have hint : Integrable F μ := by
+    refine Integrable.of_bound (measurable_windowPotential p m j b0 b1).aestronglyMeasurable 1 ?_
+    filter_upwards with U
+    change ‖R (windowWeight p m j U) b0 b1‖ ≤ 1
+    rw [Real.norm_eq_abs, abs_of_nonneg (windowPotential_bounds hp₀.le hp₁ j b0 b1 U).1]
+    exact (windowPotential_bounds hp₀.le hp₁ j b0 b1 U).2
+  have hn (U : Array N) : 0 ≤ F U := (windowPotential_bounds hp₀.le hp₁ j b0 b1 U).1
+  have hstep (s : ℕ) : μ (C s) ≤ ∫⁻ U in E s, ENNReal.ofReal (F U) ∂μ := by
+    have hsub' : E s ⊆ {U : Array N | badPos p m U i j (b1 : ℤ) s} := by
+      intro U hU
+      have he : S U = s := hU.2
+      rw [← he]
+      exact hsub U hU.1
+    have h := crossing_at_time N m p hp₀ hp₁ i j hij b0 b1 s hb (E s) (hA s) hsub'
+    rw [← ofReal_integral_eq_lintegral_ofReal hint.integrableOn (Eventually.of_forall hn)]
+    exact measure_le_ofReal_of_real_le h
+  have hbound : μ B ≤ ∫⁻ U in A, ENNReal.ofReal (F U) ∂μ := by
+    calc
+      _ ≤ μ (⋃ s, C s) := measure_mono hBsub
+      _ ≤ ∑' s, μ (C s) := measure_iUnion_le _
+      _ ≤ ∑' s, ∫⁻ U in E s, ENNReal.ofReal (F U) ∂μ := ENNReal.tsum_le_tsum hstep
+      _ = _ := by rw [← lintegral_iUnion hE hd, hEeq]
+  rw [← ofReal_integral_eq_lintegral_ofReal hint.integrableOn (Eventually.of_forall hn)] at hbound
+  have hpos : 0 ≤ ∫ U in A, F U ∂μ := integral_nonneg hn
+  simpa only [Measure.real_def, ENNReal.toReal_ofReal hpos] using
+    ENNReal.toReal_mono ENNReal.ofReal_ne_top hbound
+
 end Crossing
 
 end ManuscriptStatements
@@ -744,3 +803,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.regeneration_basic
 
 #print axioms ManuscriptStatements.crossing_at_time
+
+#print axioms ManuscriptStatements.crossing_stopped
