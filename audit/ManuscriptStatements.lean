@@ -591,6 +591,42 @@ theorem record_trial_stopped (N m : ℕ) (p : ℝ)
     _ = μ (⋃ n, E n ∩ G) := (measure_iUnion hd' (fun n => (hE n).inter hG)).symm
     _ ≤ μ (H ∩ G) := measure_mono (Set.iUnion_subset fun n => Set.inter_subset_inter_left _ Set.inter_subset_left)
 
+
+-- Proposition regen: existence, translated future law, and finite first moments.
+-- Independence of the translated finite paths is audited separately.
+theorem regeneration_basic (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let μstar := SwarmFB.seedCond (p := p) (m := m) (N := N)
+    0 < arrayMeasure N (SwarmFB.seedSet (p := p) (m := m) (N := N)) ∧
+      (∀ᵐ U ∂arrayMeasure N, RegenPath.D (posPath p m U) ≠ ⊤) ∧
+      (arrayMeasure N).map (firstFutureZ p m) = μstar.map (posPath p m) ∧
+      Integrable (fun U : Array N => (firstLevel p m U : ℝ)) μstar ∧
+      Integrable (fun U : Array N => (firstTime p m U : ℝ)) μstar ∧
+      0 < μstar.real {U | firstTime p m U = 1} := by
+  dsimp only
+  let μstar := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  have hN₀ : 0 < N := by omega
+  have hV := SwarmSeed.strictPos_measure_ne_zero hp₀ hp₁ hm hN
+  let _ : IsProbabilityMeasure μstar := SwarmFB.seedCond_isProbabilityMeasure hV
+  have htight := M4Blk.dT_tight p m hp₀ hp₁ hm N hN
+  obtain ⟨π,hπ,hinv⟩ := SwarmDTR.exists_invariant_of_dT_tight hp₀ hp₁
+    (by omega : 1 ≤ m) hN₀ htight
+  let _ : IsProbabilityMeasure π := hπ
+  obtain ⟨hfull,_,hreg,_⟩ :=
+    ActualNeutralCapstone.actual_neutral_regenLaw_of_invariant_derived_level hp₀ hp₁ hm hN π hinv
+  have hD_eq : firstLevel (N := N) p m =ᵐ[μstar] NeutralRegen.selectedD p m N 0 := by
+    filter_upwards [NeutralRegen.ae_all_chain hN₀ hfull hV] with U hU
+    exact (firstRegeneration_eq_selected_zero hN₀ (hU 1)).1
+  have hT_eq : firstTime (N := N) p m =ᵐ[μstar] NeutralRegen.selectedT p m N 0 := by
+    filter_upwards [NeutralRegen.ae_all_chain hN₀ hfull hV] with U hU
+    exact (firstRegeneration_eq_selected_zero hN₀ (hU 1)).2
+  refine ⟨pos_iff_ne_zero.mpr hV, ae_first_regeneration_finite hp₀ hp₁ hm hN,
+    map_firstFutureZ_eq hp₀ hp₁ hm hN, ?_, ?_, ?_⟩
+  · exact (hreg.1 0).congr (hD_eq.symm.mono (fun _ h => congrArg (fun t : ℕ => (t : ℝ)) h))
+  · exact (hreg.2.1 0).congr (hT_eq.symm.mono (fun _ h => congrArg (fun t : ℕ => (t : ℝ)) h))
+  · exact (seedCond_first_regeneration_one_pos hN₀ hV).trans_le
+      (measureReal_mono (fun _ h => h.2) (measure_ne_top μstar _))
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -623,3 +659,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.extremal_coalescence_min
 
 #print axioms ManuscriptStatements.record_trial_stopped
+
+#print axioms ManuscriptStatements.regeneration_basic
