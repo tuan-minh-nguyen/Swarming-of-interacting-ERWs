@@ -70,7 +70,9 @@ Its proof covers all three parameter regimes.
 The project uses Lean 4.33.1 with dependencies pinned in
 [lean-toolchain](lean-toolchain) and [lake-manifest.json](lake-manifest.json).
 The [GitHub Actions workflow](.github/workflows/lean-checks.yml) checks
-the Lean proofs and manuscript statements on every push to `main`.
+the exact principal theorem statements, supporting Lean proofs, and
+manuscript statements on every push to `main`. The expanded workflow also
+replays the full Swarm axiom audit.
 Only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound`
 are permitted.
 

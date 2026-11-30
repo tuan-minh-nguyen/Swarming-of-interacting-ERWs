@@ -95,6 +95,55 @@ jobs:
           resume=()
           if test -f "$work/summary.json"; then resume=(--resume); fi
           python3 scripts/build.py --work "$work" --jobs 2 "${resume[@]}"
+      - name: Check the exact speed statements and all Swarm axiom dependencies
+        run: |
+          export LEAN_PATH="$(cat .scratch/diameter-swarm/lean-path.txt)"
+          lean -j1 -t0 -M 8000 audit/Main.lean > "$RUNNER_TEMP/main-statements.log" 2>&1 || { cat "$RUNNER_TEMP/main-statements.log"; exit 1; }
+          cat "$RUNNER_TEMP/main-statements.log"
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/main-statements.log" --expect 10
+          grep -F 'MAIN BINDERS OK: five explicit source binders in each export' "$RUNNER_TEMP/main-statements.log"
+          lean -j1 -t0 -M 8000 audit/All.lean > "$RUNNER_TEMP/swarm-axioms.log" 2>&1 || { cat "$RUNNER_TEMP/swarm-axioms.log"; exit 1; }
+          cat "$RUNNER_TEMP/swarm-axioms.log"
+          grep -Eq '^PROJECT AXIOMS OK: [1-9][0-9]* declarations        run: |
+          mv "$RUNNER_TEMP/diameter-lakefile.lean" lakefile.lean
+          export LEAN_PATH="$(cat .scratch/diameter-swarm/lean-path.txt)"
+          build=.scratch/diameter-swarm/lib/SwarmDiameter
+          mkdir -p "$build"
+          for module in ArithmeticRenewal CycleOccupation DelayedRenewal FirstInterval \
+                        FirstIntervalOccupation RenewalProcess RegenerationBlocks PathDiameter \
+                        RegenerationProbability SwarmRenewal LinearTrial \
+                        BinomialEndpoint ReflectionExcursion SymmetricConfinement TrialBounds \
+                        SymmetricTrial TwoWalkerTrial RecordDensity TailBounds MaxGrowth \
+                        LeadingWalkTrial CubicTrial SwarmLowerBounds RecordIntervals \
+                        RecordOccupation RecordOccupationBound SwarmUpperGrowth \
+                        DyadicTail RecordExceedance SpatialGapSums TruncatedPowerTail \
+                        MarkedGapPattern GeometricGapTail MarkedSpatialTail OccupationTail \
+                        ProjectedPotentialOscillation RecordTrialConcentration \
+                        RecordOccupationMartingale SeparatedGroupStep RecordGroupDrift \
+                        RecordGroupAdvance RecordGroupPotential RecordGroupMaximum \
+                        RecordGroupMovement RecordOccupationEstimate RecordOccupationHighProbability \
+                        RecordLocalClauses RecordFluidLimit RecordHalving RecordCubicBlock RecordTailFromBlock \
+                        SwarmDiameterBounds SwarmDiameterCubic RecordDownwardCrossing RecordMartingaleAtOffset \
+                        RecordExitTime TwoWalkerPassage TwoWalkerGap TwoWalkerMeeting TwoWalkerBlock \
+                        TwoWalkerTail SwarmDiameterTwoWalker SoftMinimum MinimumProgress BoundedPotential \
+                        MarkBlockConcentration BoundedSlopeWindow BoundedSpatial RecordBoundedSpatial \
+                        RecordWeightedMartingale MinimumOccupationTest SparseSets RecordMinimumOccupation \
+                        BoundedGroupComparison BoundedGroupStep BoundedGroupMean BoundedGroupMeasurable \
+                        FluidLeaderPersistence LinearCutoff LinearBlockGeometry RecordBoundedGroup \
+                        RecordSpatialConcentration RecordLinearTrialCount RecordLinearClauses \
+                        RecordLinearConcentration LinearRecordFluid LinearRecordHalving RecordLinearBlock \
+                        SwarmDiameterLinear Main; do
+            lean -j1 -o "$build/$module.olean" "SwarmDiameter/$module.lean"
+          done
+          lean -j1 -o "$build/../SwarmDiameter.olean" SwarmDiameter.lean
+          lean -j1 -t0 audit/SwarmRenewal.lean
+          lean -j1 -t0 -M 8000 audit/TwoTheorems.lean > "$RUNNER_TEMP/principal-theorems.log" 2>&1 || { cat "$RUNNER_TEMP/principal-theorems.log"; exit 1; }
+          cat "$RUNNER_TEMP/principal-theorems.log"
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/principal-theorems.log" --expect 3
+          lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > "$RUNNER_TEMP/manuscript-statements.log" 2>&1 || { cat "$RUNNER_TEMP/manuscript-statements.log"; exit 1; }
+          cat "$RUNNER_TEMP/manuscript-statements.log"
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/manuscript-statements.log" --expect 61
+ "$RUNNER_TEMP/swarm-axioms.log"
       - name: Replay and audit the diameter theorem
         run: |
           mv "$RUNNER_TEMP/diameter-lakefile.lean" lakefile.lean

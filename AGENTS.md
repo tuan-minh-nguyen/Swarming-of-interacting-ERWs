@@ -14,8 +14,9 @@
 - For Theorem 1.1, run `python3 scripts/check_sources.py`, the regression tests,
   and `bash scripts/verify.sh`. For Theorem 1.2, also run
   `python3 scripts/check_diameter_statement.py` and the complete GitHub Actions
-  workflow `.github/workflows/lean-checks.yml`. Its final step replays the
-  diameter theorem with Lean trust level zero. Require both workflow jobs to pass.
+  workflow `.github/workflows/lean-checks.yml`. The workflow replays the exact speed statements,
+  the full Swarm axiom audit, the diameter theorem and the manuscript-statement
+  audit with Lean trust level zero. Require both workflow jobs to pass.
   The full Swarm, diameter, and renewal/occupation support audits have
   distinct scopes; do not conflate them.
 - Use fresh build directories for release measurements. Development resumes must
