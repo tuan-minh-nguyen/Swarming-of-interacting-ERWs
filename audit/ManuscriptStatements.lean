@@ -403,6 +403,8 @@ theorem regeneration_occupation_expectation (N m : ℕ) [Nonempty (Fin N)] (p : 
   refine ⟨c,hc,?_⟩
   filter_upwards [h] with x hx
   let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let _ : IsProbabilityMeasure μ := SwarmFB.seedCond_isProbabilityMeasure
+    (SwarmSeed.strictPos_measure_ne_zero hp₀ hp₁ hm hN)
   have he := tsum_measure_before_eq_lintegral_count μ
     (measurable_firstTime (N := N) p m)
     (fun t => {U : Array N | x ≤ pathDiameter t (posPath p m U)})
@@ -576,7 +578,7 @@ theorem record_trial_stopped (N m : ℕ) (p : ℝ)
     · intro h
       obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hU
       exact Set.mem_iUnion.mpr ⟨n,h,hn.symm⟩
-  have he : μ (⋃ n, E n) = μ H := measure_congr hcover
+  have he : μ (⋃ n, E n) = μ H := measure_congr (hcover.mono fun _ h => propext h)
   have hstep (n : ℕ) : ENNReal.ofReal (1-p) ^ ((2*m-1)*A.card) * μ (E n) ≤
       μ (E n ∩ G) := by
     have h := record_trial_slice N m p hp₀ hp₁ A hA y hy n (E n) (hH n)
@@ -767,6 +769,38 @@ theorem crossing_stopped (N m : ℕ) (p : ℝ)
 
 end Crossing
 
+
+-- Lemma spatial: both spatial averages, with constants independent of N.
+theorem spatial_averages (p : ℝ) (m : ℕ) (hp₀ : 1 / 2 < p)
+    (hp₁ : p < 1) (hm : 2 ≤ m) :
+    let a : ℝ := 1 - (2*p-1)*(1-p)^(m-1)/p
+    ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, ∀ᵐ U ∂arrayMeasure N, ∀ j : Fin N,
+      Tendsto (fun r : ℕ => (r : ℝ)⁻¹ *
+        ∑ k ∈ Finset.range r, SwarmMarks.hof p (SwarmLogRatio.siteMarksN p m U j) k)
+        atTop (nhds ((1+a)/(1-a))) ∧
+      limsup (fun r : ℕ => (r : ℝ)⁻¹ *
+        ∑ k ∈ Finset.range r, (SwarmMarks.hof p (SwarmLogRatio.siteMarksN p m U j) k)^2)
+        atTop ≤ C := by
+  dsimp only
+  let K := SwarmSpatial.Ksq p ((1-p)^(m-1))
+  refine ⟨|K|+1,by positivity,?_⟩
+  intro N
+  have hp : 0 < p := by linarith
+  have hfirst : ∀ᵐ U ∂arrayMeasure N, ∀ j : Fin N,
+      Tendsto (fun r : ℕ => (r : ℝ)⁻¹ *
+        ∑ k ∈ Finset.range r, SwarmMarks.hof p (SwarmLogRatio.siteMarksN p m U j) k)
+        atTop (nhds (SwarmSpatial.targetParam p m)) := by
+    apply (ae_all_iff (μ := arrayMeasure N) (ι := Fin N)).mpr
+    intro j
+    exact (SwarmLogRatio.measurePreserving_siteMarks hp hp₁ m j).quasiMeasurePreserving.ae
+      (SwarmSpatial.spav_unconditional hp₀ hp₁ hm)
+  filter_upwards [hfirst, SwarmSpatial.tendsto_hof_sq_average_array (N := N) hp₀ hp₁ hm] with U h₁ h₂
+  intro j
+  refine ⟨?_,?_⟩
+  · exact h₁ j
+  · rw [(h₂ j).limsup_eq]
+    exact (le_abs_self K).trans (le_add_of_nonneg_right zero_le_one)
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -805,3 +839,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.crossing_at_time
 
 #print axioms ManuscriptStatements.crossing_stopped
+
+#print axioms ManuscriptStatements.spatial_averages
