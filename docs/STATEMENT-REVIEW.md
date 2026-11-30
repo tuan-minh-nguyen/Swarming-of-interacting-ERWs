@@ -59,11 +59,10 @@ manuscript's LaTeX references and the declarations in
 [`audit/ManuscriptStatements.lean`](../audit/ManuscriptStatements.lean),
 unless a different module is indicated.
 
-At [`aac4f9d`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/aac4f9d61ee71f2c43e521c1211be3585aeed750),
-[CI run 46362108913](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46362108913)
-reported 51 declarations with only permitted axioms, two declarations
-with elaboration-error dependencies, and one declaration whose elaboration
-timed out. The existing 1,322-declaration diameter audit also passed.
+At [`bdcc782`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/bdcc782c788a492baf981caeccd7c21fd447d32a),
+[CI run 46363567064](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46363567064)
+reported 53 declarations with only permitted axioms and one declaration
+whose elaboration timed out. The existing 1,322-declaration diameter audit also passed.
 The following table records statement coverage, not a count of completed
 manuscript proofs.
 
@@ -85,7 +84,7 @@ manuscript proofs.
 | `max-linear-block` | `linear_block` | Verified |
 | `max-minimum-occupation` | `outside_minimum_occupation_all_scales` | Verified for outside-array measurable random sets and almost surely finite stopping times |
 | `record-tightness` | `record_tightness` | Verified threshold formulation |
-| `regen` | `regeneration_basic`, `first_regeneration_independence`, `seed_regeneration_independence`, `successive_blocks_iid`, `regeneration_path_factor`, `actual_regeneration_paths_iid` | First four verified; last two awaiting verification |
+| `regen` | `regeneration_basic`, `first_regeneration_independence`, `seed_regeneration_independence`, `successive_blocks_iid`, `regeneration_path_factor`, `actual_regeneration_paths_iid` | Verified, including actual successive finite path independence |
 | `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `regeneration_basic` | Verified finite-path observation and moment bounds; second moment expressed as a finite nonnegative integral |
 | `max-two-local` | `two_walker_block` | Verified |
 | `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | First verified; ordinary expectation and integrability declaration awaiting verification |
@@ -105,7 +104,8 @@ manuscript proofs.
 - The spatial estimates use nonnegative integrals. The backward truncation
   formula and boundedness of the increasing truncations are verified.
   The forward exponential-moment audit currently fixes N before choosing the
-  constants; the exact uniform-in-N quantifier order and the ordinary
+  constants; the new `spatial_uniform_exponential_moments` declaration makes the joint
+  uniform-in-N quantifier order explicit and awaits verification. The ordinary
   expectation/series formulations deserve an explicit final check.
 - Record durations are represented by extended natural numbers and converted
   to natural numbers in the finite sums. Their interpretation uses the
@@ -113,7 +113,7 @@ manuscript proofs.
   finiteness of the nonnegative integral, not an independently audited real
   integrability declaration.
 - The finite regeneration path is represented by its level, duration, and
-  path stopped at that duration. The two pending declarations connect the
+  path stopped at that duration. The two verified declarations connect the
   existing first-block factorisation to mutual independence of these paths.
 - This audit does not establish that the LaTeX proof is reproduced step by step.
   The repository does not currently compile or track the manuscript in CI.

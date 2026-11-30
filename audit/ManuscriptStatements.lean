@@ -3086,6 +3086,80 @@ theorem spatial_bilateral_exponential_moment (p : ℝ) (m : ℕ)
     have hh := one_le_hof hp₀.le hp₁ ω 0
     nlinarith
 
+
+-- The constants in the two exponential moment bounds are chosen jointly,
+-- before N, as in the manuscript's spatial lemma.
+theorem spatial_uniform_exponential_moments (p : ℝ) (m : ℕ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) :
+    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ (N : ℕ) (j : Fin N),
+      (∀ x : ℕ,
+        (∫⁻ U, ENNReal.ofReal (Real.exp
+          (c * (hof p (SwarmLogRatio.siteMarks p m U j) x +
+            Gsup p (SwarmLogRatio.siteMarks p m U j) x))) ∂arrayMeasure N)
+          ≤ ENNReal.ofReal (C/2)) ∧
+      (∀ z : ℤ,
+        (∫⁻ U, ENNReal.ofReal (Real.exp (c * hstar p m U j z)) ∂arrayMeasure N)
+          ≤ ENNReal.ofReal (C/2)) := by
+  let q := (1-p)^(m-1)
+  have hq₀ : 0 < q := pow_pos (by linarith) _
+  have hq₁ : q < 1 := pow_lt_one₀ (by linarith) (by linarith) (by omega)
+  obtain ⟨θ,hθ,hθ₁⟩ := exists_theta_paper hp₀ hp₁ hm
+  let γ := (1-q)*Real.exp (2*θ)+q*((1-p)/p)*Real.exp (θ/p)
+  have hγ₀ : 0 < γ := by
+    have h1 := sub_pos.mpr hq₁
+    have h2 : 0 ≤ (1-p)/p := div_nonneg (by linarith) (by linarith)
+    dsimp [γ]
+    positivity
+  have hγ₁ : γ < 1 := hθ₁
+  let K := momConst p q θ γ * momConst p q θ γ
+  have hK : 0 < K := by
+    dsimp only [K]
+    have h' : 0 < momConst p q θ γ := by
+      unfold momConst
+      have hnon : 0 ≤ q * Real.exp (θ/p) * (1-(1-p)/p) / (1-γ) := by
+        have hr := rho_lt_one hp₀ hp₁
+        positivity
+      linarith [Real.exp_pos (3*θ)]
+    positivity
+  refine ⟨θ/2,2*K,by positivity,by positivity,?_⟩
+  intro N j
+  have hp : 0 < p := by linarith
+  have hγ : (1-q)*Real.exp (2*θ)+q*((1-p)/p)*Real.exp (θ/p) ≤ γ := le_rfl
+  have hbdd := bddAbove_range_Gtrunc_ae hp₀ hp₁ hq₀.le hq₁.le hθ hγ₀ hγ₁ hγ
+  have hC : 2*K/2 = K := by ring
+  rw [hC]
+  constructor
+  · intro x
+    have hmap := SwarmLogRatio.measurePreserving_siteMarks hp hp₁ m j
+    have hmeas : Measurable (fun ω : ℕ → Bool =>
+        ENNReal.ofReal (Real.exp ((θ/2)*(hof p ω x + Gsup p ω x)))) :=
+      ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp
+        (measurable_const.mul ((measurable_hof hp.ne' x).add (measurable_Gsup p x))))
+    rw [hmap.lintegral_comp hmeas]
+    refine (lintegral_mono_ae
+      (g := fun ω => ENNReal.ofReal (Real.exp (θ*(hof p ω x + Gsup p ω x)))) ?_).trans
+      (lintegral_exp_hofGsup_le hp₀ hp₁ hq₀.le hq₁.le hθ hγ₀ hγ₁ hγ x)
+    filter_upwards [hbdd] with ω hω
+    apply ENNReal.ofReal_le_ofReal
+    apply Real.exp_le_exp.mpr
+    have hh := one_le_hof hp₀.le hp₁ ω x
+    have hg := one_le_Gsup hp₀ hp₁ ω x (hω x)
+    nlinarith
+  · intro z
+    have hmap := measurePreserving_backwardMarks hp hp₁ m z j
+    have hmeas : Measurable (fun ω : ℕ → Bool =>
+        ENNReal.ofReal (Real.exp ((θ/2)*(2*Gsup p ω 0-1)))) :=
+      ENNReal.measurable_ofReal.comp (Real.measurable_exp.comp
+        (measurable_const.mul ((measurable_const.mul (measurable_Gsup p 0)).sub measurable_const)))
+    change (∫⁻ U, ENNReal.ofReal (Real.exp ((θ/2)*(2*Gsup p (backwardMarks p m z U j) 0-1))) ∂arrayMeasure N) ≤ _
+    rw [hmap.lintegral_comp hmeas]
+    refine (lintegral_mono
+      (g := fun ω => ENNReal.ofReal (Real.exp (θ*(hof p ω 0 + Gsup p ω 0))))
+      (fun ω => ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr ?_))).trans
+      (lintegral_exp_hofGsup_le hp₀ hp₁ hq₀.le hq₁.le hθ hγ₀ hγ₁ hγ 0)
+    have hh := one_le_hof hp₀.le hp₁ ω 0
+    nlinarith
+
 end BilateralMoment
 
 
@@ -3863,3 +3937,5 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.finite_record_reward_cesaro
 #print axioms ManuscriptStatements.regeneration_occupation_integrable
+
+#print axioms ManuscriptStatements.spatial_uniform_exponential_moments
