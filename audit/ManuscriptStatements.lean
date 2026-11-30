@@ -4,7 +4,7 @@ import SwarmDiameter
 open Filter MeasureTheory
 open Swarming.Uniform SwarmRestart
 open Swarming.Diameter
-open scoped Topology BigOperators
+open scoped Topology BigOperators ENNReal
 
 namespace ManuscriptStatements
 
@@ -195,6 +195,40 @@ theorem record_interval_tails (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
     · filter_upwards [hW] with u hu
       exact hu.trans (mul_le_mul_of_nonneg_right (by linarith) (Real.exp_pos _).le)
 
+-- Lemma spatial: exponential moments of h and G, and the two maximum estimates.
+-- The spatial averages and the exponential moment of h-star are separate obligations.
+theorem spatial_moments (N m : ℕ) (p : ℝ) (hp₀ : 1 / 2 < p)
+    (hp₁ : p < 1) (hm : 2 ≤ m) (hN : 0 < N) :
+    (∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ (j : Fin N) (x : ℕ),
+      ∫⁻ U, ENNReal.ofReal (Real.exp
+        (c * (SwarmMarks.hof p (SwarmLogRatio.siteMarksN p m U j) x +
+          SwarmMarks.Gsup p (SwarmLogRatio.siteMarksN p m U j) x))) ∂(arrayMeasure N)
+        ≤ ENNReal.ofReal C) ∧
+    (∃ c : ℝ, 0 < c ∧ ∀ᵐ U ∂(arrayMeasure N),
+      ∀ᶠ n : ℕ in atTop, ∀ j : Fin N, ∀ x ≤ n + 1,
+        SwarmMarks.hof p (SwarmLogRatio.siteMarksN p m U j) x +
+          SwarmMarks.Gsup p (SwarmLogRatio.siteMarksN p m U j) x ≤
+          (3 / c) * Real.log ((n : ℝ) + 2)) ∧
+    (∀ s : ℕ, s = 2 ∨ s = 4 → ∃ C : ℝ, 0 < C ∧ ∀ n : ℕ,
+      ∫⁻ U, ENNReal.ofReal
+        ((1 + SwarmMarks.YfunGN p N n hN (SwarmLogRatio.siteMarksN p m U)) ^ s)
+          ∂(arrayMeasure N) ≤ ENNReal.ofReal (C * (Real.log ((n : ℝ) + 2)) ^ s)) := by
+  obtain ⟨ha, hb⟩ := SwarmLogRatio.spatial_G_array (N := N) hp₀ hp₁ hm hN
+  refine ⟨SwarmLogRatio.expmom_G_array hp₀ hp₁ hm, ha, ?_⟩
+  intro s hs
+  exact hb s (by omega)
+
+-- Lemma record-trial: integrated lower bound on each stopping-time slice.
+theorem record_trial_slice (N m : ℕ) (p : ℝ) (hp₀ : 1 / 2 < p)
+    (hp₁ : p < 1) (A : Finset (Fin N)) (hA : A.Nonempty)
+    (y : ℤ) (hy : 0 ≤ y) (n : ℕ) (H : Set (Array N))
+    (hH : MeasurableSet[Swarming.Enl.enlFilt p m n] H) :
+    ENNReal.ofReal (1 - p) ^ ((2 * m - 1) * A.card) *
+      arrayMeasure N (H ∩ {U : Array N |
+        Swarming.Enl.sigmaA p m U hA y = (n : WithTop ℕ)}) ≤
+      arrayMeasure N (H ∩ Swarming.Enl.GammaSet p m hA y) :=
+  Swarming.Enl.GammaSet_cond_mass p hp₀.le hp₁ m A hA hy n hH
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -211,3 +245,6 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.transience
 #print axioms ManuscriptStatements.record_interval_tails
+
+#print axioms ManuscriptStatements.spatial_moments
+#print axioms ManuscriptStatements.record_trial_slice

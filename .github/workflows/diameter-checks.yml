@@ -131,4 +131,4 @@ jobs:
           lean -j1 -t0 audit/SwarmRenewal.lean
           lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > "$RUNNER_TEMP/manuscript-statements.log" 2>&1 || { cat "$RUNNER_TEMP/manuscript-statements.log"; exit 1; }
           cat "$RUNNER_TEMP/manuscript-statements.log"
-          python3 scripts/check_axioms.py "$RUNNER_TEMP/manuscript-statements.log" --expect 11
+          python3 scripts/check_axioms.py "$RUNNER_TEMP/manuscript-statements.log" --expect 13
