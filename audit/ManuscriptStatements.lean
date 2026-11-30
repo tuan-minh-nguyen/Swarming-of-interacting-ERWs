@@ -98,6 +98,33 @@ theorem ballistic (p : ℝ) (m : ℕ) (hp₀ : 1 / 2 < p)
   rw [(hU i).liminf_eq]
   exact hv
 
+-- Proposition diameter: the pathwise diameter divided by time tends to zero.
+theorem sublinear_diameter (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    ∀ᵐ U ∂arrayMeasure N,
+      Tendsto (fun n : ℕ => pathDiameter n (posPath p m U) / (n : ℝ))
+        atTop (nhds 0) := by
+  simpa only [pathDiameter, posPath, DiamAssembly.XA, SepGroup.Model.X] using
+    (DiamAssemblyHcomp.diam_actual (N := N) hp₀ hp₁ hm hN)
+
+-- First assertion of Proposition transience.
+theorem transience_to_right (N m : ℕ) (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (i : Fin N) :
+    ∀ᵐ U ∂arrayMeasure N,
+      Tendsto (fun n => (Swarming.Trajectory.trajectory p m U n).pos i) atTop atTop := by
+  obtain ⟨j, hj⟩ := DiamAssembly.exists_ne_fin hN i
+  exact SwarmBad.ae_transience_actual hp₀ hp₁ hm i j (fun h => hj h.symm)
+
+-- Uniform tightness assertion of Lemma record-tightness.
+theorem record_uniform_tightness (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (ε : ℝ) (hε : 0 < ε) :
+    ∃ K : ℕ, ∀ r : ℕ, (arrayMeasure N).real
+      {U | (K : ℝ) < pathDiameter (recordTime (posPath p m U) r).toNat
+        (posPath p m U)} ≤ ε :=
+  record_diameter_tight hp₀ hp₁ hm hN hε
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -107,3 +134,7 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.spatial_sums
 #print axioms ManuscriptStatements.ballistic
+
+#print axioms ManuscriptStatements.sublinear_diameter
+#print axioms ManuscriptStatements.transience_to_right
+#print axioms ManuscriptStatements.record_uniform_tightness
