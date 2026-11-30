@@ -4,7 +4,7 @@ import SwarmDiameter
 open Filter MeasureTheory
 open Swarming.Uniform SwarmRestart
 open Swarming.Diameter
-open scoped Topology
+open scoped Topology BigOperators
 
 namespace ManuscriptStatements
 
@@ -69,9 +69,41 @@ theorem two_walker_block (p : ℝ) (m : ℕ) (hp₀ : 1 / 2 < p)
   intro L hL r hr
   simpa only [one_mul] using hL₀ L (le_trans (le_max_right _ _) hL) r hr
 
+-- Lemma max-spatial-sums: constants precede the population size.
+theorem spatial_sums (p : ℝ) (m q : ℕ) (hp₀ : 1 / 2 < p)
+    (hp₁ : p < 1) (hm : 2 ≤ m) (_hq : q = 1 ∨ q = 2) :
+    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧
+      ∀ (N : ℕ) (i : Fin N) (b L : ℕ) (u : ℝ), 1 ≤ L → 1 ≤ u →
+        (arrayMeasure N).real {U | C * L + u <
+          ∑ x ∈ Finset.Ico b (b + L),
+            SwarmMarks.hof p (SwarmLogRatio.siteMarks p m U i) x ^ q} ≤
+          C * ((L : ℝ) + 1) * Real.exp (-c * u ^ (1 / (q + 1 : ℝ))) := by
+  obtain ⟨c, C, hc, hC, h⟩ := arrayMeasure_sum_hof_pow_tail hp₀ hp₁ hm q
+  exact ⟨c, C, hc, hC, fun N i b L u _ hu =>
+    h N i b L u (zero_lt_one.trans_le hu)⟩
+
+-- Proposition ball, as a consequence of the stronger common-speed theorem.
+theorem ballistic (p : ℝ) (m : ℕ) (hp₀ : 1 / 2 < p)
+    (hp₁ : p < 1) (hm : 2 ≤ m) :
+    ∃ κ : ℝ, 0 < κ ∧ ∀ N : ℕ, 2 ≤ N →
+      ∀ᵐ U ∂arrayMeasure N, ∀ i : Fin N,
+        κ ≤ liminf (fun n : ℕ =>
+          ((Swarming.Trajectory.trajectory p m U n).pos i : ℝ) / (n : ℝ)) atTop := by
+  obtain ⟨κ, hκ, h⟩ := common_speed p m hp₀ hp₁ hm
+  refine ⟨κ, hκ, ?_⟩
+  intro N hN
+  obtain ⟨v, hv, _, hae⟩ := h N hN
+  filter_upwards [hae] with U hU
+  intro i
+  rw [(hU i).liminf_eq]
+  exact hv
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
 #print axioms ManuscriptStatements.cubic_block
 #print axioms ManuscriptStatements.linear_block
 #print axioms ManuscriptStatements.two_walker_block
+
+#print axioms ManuscriptStatements.spatial_sums
+#print axioms ManuscriptStatements.ballistic
