@@ -2952,8 +2952,8 @@ private theorem bounded_reward_tendsto {Ω : Type*} [MeasurableSpace Ω]
     (h : ∀ y : ℝ, Tendsto (fun r => μ.real {U | y ≤ f r U})
       atTop (nhds (ν.real (Ici y)))) :
     Tendsto (fun r => ∫ U, f r U ∂μ) atTop (nhds (∫ x, x ∂ν)) := by
-  let λ := (volume : Measure ℝ).restrict (Ioc 0 1)
-  let _ : IsFiniteMeasure λ := isFiniteMeasure_restrict.mpr (by simp)
+  let vol01 := (volume : Measure ℝ).restrict (Ioc 0 1)
+  let _ : IsFiniteMeasure vol01 := isFiniteMeasure_restrict.mpr (by simp)
   have hi (r : ℕ) : Integrable (f r) μ :=
     Integrable.of_bound (hf r).aestronglyMeasurable 1
       (Eventually.of_forall fun U => by rw [Real.norm_eq_abs, abs_of_nonneg (h₀ r U)]; exact h₁ r U)
@@ -2965,13 +2965,13 @@ private theorem bounded_reward_tendsto {Ω : Type*} [MeasurableSpace Ω]
     apply Antitone.measurable
     intro y z hyz
     exact measureReal_mono (fun U hU => hyz.trans hU) (measure_ne_top μ _)
-  have hc (r : ℕ) : (∫ U, f r U ∂μ) = ∫ y, μ.real {U | y ≤ f r U} ∂λ :=
+  have hc (r : ℕ) : (∫ U, f r U ∂μ) = ∫ y, μ.real {U | y ≤ f r U} ∂vol01 :=
     (hi r).integral_eq_integral_Ioc_meas_le (Eventually.of_forall (h₀ r))
       (Eventually.of_forall (h₁ r))
-  have hcν : (∫ x, x ∂ν) = ∫ y, ν.real (Ici y) ∂λ :=
+  have hcν : (∫ x, x ∂ν) = ∫ y, ν.real (Ici y) ∂vol01 :=
     hνi.integral_eq_integral_Ioc_meas_le hν₀ hν₁
   simp_rw [hc,hcν]
-  exact tendsto_integral_of_dominated_convergence (μ := λ) (fun _ => (1 : ℝ))
+  exact tendsto_integral_of_dominated_convergence (μ := vol01) (fun _ => (1 : ℝ))
     (fun r => (hmeas r).aestronglyMeasurable) (integrable_const 1)
     (fun r => Eventually.of_forall fun y => by
       rw [Real.norm_eq_abs,abs_of_nonneg measureReal_nonneg]
@@ -3024,7 +3024,7 @@ theorem record_reward_average (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
   let _ : IsProbabilityMeasure ν := ⟨by
     change (b⁻¹ • κ) univ = 1
     rw [Measure.smul_apply,smul_eq_mul,htotal,ENNReal.inv_mul_cancel
-      (ENNReal.toReal_pos_iff.mp hb₀).1 hb]⟩
+      (fun h => by simp [h] at hb₀) hb]⟩
   have hνapp (B : Set ℝ) (hB : MeasurableSet B) :
       ν.real B = (∑' r : ℕ, μ.real {U | r < D U ∧ Y r U ∈ B}) / b.toReal := by
     change ((b⁻¹ • κ).real B) = _
