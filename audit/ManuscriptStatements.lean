@@ -3703,6 +3703,17 @@ private theorem measurable_diameter_indicator (N m : ℕ) [Nonempty (Fin N)]
     ((measurable_pathDiameter t).comp (measurable_posPath p m N)) measurableSet_Ici
   exact measurable_const.piecewise h measurable_const
 
+-- Abstract the domain before composing with the random summation limit.
+private theorem measurable_random_sum {Ω : Type*} [MeasurableSpace Ω]
+    (T : Ω → ℕ) (f : ℕ → Ω → ℝ) (hT : Measurable T)
+    (hf : ∀ t, Measurable (f t)) :
+    Measurable (fun U => ∑ t ∈ Finset.range (T U), f t U) := by
+  let G : Ω × ℕ → ℝ := fun q => ∑ t ∈ Finset.range q.2, f t q.1
+  have hG : Measurable G := measurable_from_prod_countable_left fun k =>
+    Finset.measurable_sum (Finset.range k) (fun t _ => hf t)
+  have hpair : Measurable (fun U : Ω => (U,T U)) := measurable_id.prodMk hT
+  exact hG.comp hpair
+
 -- Proposition max-occupation in ordinary expectations, with integrability.
 set_option maxHeartbeats 2000000 in
 theorem regeneration_occupation_integrable (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
@@ -3722,12 +3733,9 @@ theorem regeneration_occupation_integrable (N m : ℕ) [Nonempty (Fin N)] (p : �
     ∑ t ∈ Finset.range (T U), (if x ≤ pathDiameter t (posPath p m U) then (1 : ℝ) else 0)
   have hT : Measurable T := measurable_firstTime p m
   have hmeas (x : ℝ) : Measurable (F x) := by
-    let G : Array N × ℕ → ℝ := fun q =>
-      ∑ t ∈ Finset.range q.2, (if x ≤ pathDiameter t (posPath p m q.1) then (1 : ℝ) else 0)
-    have hG : Measurable G := measurable_from_prod_countable_left fun k =>
-      Finset.measurable_sum (Finset.range k) fun t _ =>
-        measurable_diameter_indicator N m p x t
-    exact hG.comp (measurable_id.prodMk hT)
+    exact measurable_random_sum T
+      (fun t U => if x ≤ pathDiameter t (posPath p m U) then (1 : ℝ) else 0)
+      hT (measurable_diameter_indicator N m p x)
   have hnon (x : ℝ) (U : Array N) : 0 ≤ F x U := by
     apply Finset.sum_nonneg
     intro t ht
