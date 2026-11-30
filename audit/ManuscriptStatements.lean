@@ -1,7 +1,7 @@
 import Swarm
 import SwarmDiameter
 
-open Filter MeasureTheory
+open Filter MeasureTheory Set
 open Swarming.Uniform SwarmRestart
 open Swarming.Diameter
 open scoped Topology BigOperators ENNReal
@@ -361,6 +361,105 @@ theorem record_trial_concentration (N m : ℕ) (p : ℝ)
     rw [← Real.exp_add]
     exact Real.one_le_exp_iff.mpr (by nlinarith only [mul_le_mul_of_nonneg_left hle hc.le])
 
+
+-- The time integral of the occupation count equals the sum of the probabilities.
+private theorem tsum_measure_before_eq_lintegral_count
+    {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) {T : Ω → ℕ}
+    (hT : Measurable T) (A : ℕ → Set Ω) (hA : ∀ t, MeasurableSet (A t)) :
+    (∑' t : ℕ, μ {ω | t < T ω ∧ ω ∈ A t}) =
+      ∫⁻ ω, ∑ t ∈ Finset.range (T ω), (A t).indicator (fun _ => (1 : ℝ≥0∞)) ω ∂μ := by
+  let B (t : ℕ) := {ω | t < T ω ∧ ω ∈ A t}
+  have hB (t : ℕ) : MeasurableSet (B t) := (measurableSet_Ioi.preimage hT).inter (hA t)
+  change (∑' t, μ (B t)) = _
+  have he : (∑' t : ℕ, μ (B t)) =
+      ∫⁻ ω, ∑' t : ℕ, (B t).indicator (fun _ => (1 : ℝ≥0∞)) ω ∂μ := by
+    rw [lintegral_tsum (fun t => (measurable_const.indicator (hB t)).aemeasurable)]
+    exact tsum_congr fun t => (lintegral_indicator_one (hB t)).symm
+  rw [he]
+  apply lintegral_congr
+  intro ω
+  rw [tsum_eq_sum (s := Finset.range (T ω))]
+  · exact Finset.sum_congr rfl (fun t ht => by
+      have h : t < T ω := Finset.mem_range.mp ht
+      have heq : ω ∈ B t ↔ ω ∈ A t := and_iff_right h
+      by_cases hm : ω ∈ A t
+      · rw [Set.indicator_of_mem (heq.mpr hm), Set.indicator_of_mem hm]
+      · rw [Set.indicator_of_notMem (mt heq.mp hm), Set.indicator_of_notMem hm])
+  · intro t ht
+    exact Set.indicator_of_notMem (fun hw => ht (Finset.mem_range.mpr hw.1)) _
+
+-- Proposition max-occupation, with the expectation written as a nonnegative integral.
+theorem regeneration_occupation_expectation (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let β : ℕ := if N = 2 then 2 else if m < N then 1 else 3
+    ∃ c : ℝ, 0 < c ∧ ∀ᶠ x : ℝ in atTop,
+      (∫⁻ U, ∑ t ∈ Finset.range (firstTime p m U),
+        ({V : Array N | x ≤ pathDiameter t (posPath p m V)} : Set (Array N)).indicator
+          (fun _ => (1 : ℝ≥0∞)) U ∂(SwarmFB.seedCond (p := p) (m := m) (N := N))).toReal
+        ≤ Real.exp (-c * x ^ (1 / (β : ℝ))) := by
+  obtain ⟨c,hc,h⟩ := regeneration_occupation N m p hN hm hp₀ hp₁
+  refine ⟨c,hc,?_⟩
+  filter_upwards [h] with x hx
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  have he := tsum_measure_before_eq_lintegral_count μ
+    (measurable_firstTime (N := N) p m)
+    (fun t => {U : Array N | x ≤ pathDiameter t (posPath p m U)})
+    (fun t => ((measurable_pathDiameter t).comp (measurable_posPath p m N)) measurableSet_Ici)
+  rw [← he, ENNReal.tsum_toReal_eq (fun _ => measure_ne_top μ _)]
+  exact hx
+
+-- Lemma extremal-coalescence, maximum case with the exact initial diameter.
+theorem extremal_coalescence_max (N : ℕ) [Nonempty (Fin N)]
+    (x : Fin N → ℝ → ℝ) (s₀ C T : ℝ) (hC : 0 ≤ C)
+    (hm : FluidMerge.FluidMotionOn x s₀ T)
+    (hp : FluidJoin.LeaderPersist x s₀ T)
+    (hj : FluidMerge.JoinRuleFrom x s₀ C T)
+    (hT : s₀ + FluidMerge.fluidGap (fun i => x i s₀) * ((1+C)^(N-1)-1) < T) :
+    ∀ t, s₀ + FluidMerge.fluidGap (fun i => x i s₀) * ((1+C)^(N-1)-1) ≤ t →
+      t ≤ T → ∀ i j, x i t = x j t := by
+  let D := FluidMerge.fluidGap (fun i => x i s₀)
+  let a := s₀ - (D - 1)
+  let z : Fin N → ℝ → ℝ := fun i t => x i (t + a)
+  have hstart : D - 1 + a = s₀ := by dsimp [a]; ring
+  have hd : FluidMerge.fluidGap (fun i => z i (D-1)) = D := by
+    simp only [z, hstart, D]
+  have hmove : FluidMerge.FluidMotionOn z (D-1) (T-a) := by
+    intro i s t hs hst ht
+    have h := hm i (s+a) (t+a) (by linarith only [hs,hstart]) (by linarith only [hst])
+      (by linarith only [ht])
+    dsimp only [z]
+    constructor
+    · exact h.1
+    · linarith only [h.2]
+  have hpersist : FluidJoin.LeaderPersist z (D-1) (T-a) := by
+    intro s t hs hst ht
+    exact hp (s+a) (t+a) (by linarith only [hs,hstart]) (by linarith only [hst])
+      (by linarith only [ht])
+  have hjoin : FluidMerge.JoinRuleFrom z (D-1) C (T-a) := by
+    intro s hs hproper hdeadline
+    change s + C * FluidMerge.fluidGap (fun i => x i (s+a)) < T-a at hdeadline
+    obtain ⟨u,hu,hbound,hsub⟩ := hj (s+a) (by linarith only [hs,hstart])
+      hproper (by linarith only [hdeadline])
+    refine ⟨u-a,by linarith only [hu],?_,?_⟩
+    · change u-a ≤ s + C * FluidMerge.fluidGap (fun i => x i (s+a))
+      linarith only [hbound]
+    · have he : u-a+a=u := by ring
+      simpa only [z,he] using hsub
+  have hlim : D * (1+C)^(Fintype.card (Fin N)-1)-1 < T-a := by
+    rw [Fintype.card_fin]
+    change s₀ + D * ((1+C)^(N-1)-1) < T at hT
+    dsimp only [a]
+    linarith only [hT]
+  obtain ⟨u,_,hu,hcoal⟩ := exists_coalescence_of_leaderPersist hpersist hmove hjoin
+    (FluidMerge.fluidGap_nonneg _) hC hlim le_rfl hd.le
+  intro t ht htT i j
+  rw [Fintype.card_fin] at hu
+  change s₀ + D * ((1+C)^(N-1)-1) ≤ t at ht
+  have hut : u ≤ t-a := by dsimp only [a]; linarith only [hu,ht]
+  have he := hcoal (t-a) hut (by linarith only [htT]) i j
+  have hshift : t-a+a=t := by ring
+  simpa only [z,hshift] using he
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -386,3 +485,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.regeneration_occupation
 
 #print axioms ManuscriptStatements.record_trial_concentration
+
+#print axioms ManuscriptStatements.regeneration_occupation_expectation
+#print axioms ManuscriptStatements.extremal_coalescence_max
