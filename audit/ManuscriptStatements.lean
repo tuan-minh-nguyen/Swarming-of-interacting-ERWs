@@ -1015,6 +1015,13 @@ theorem stopped_weighted_jump_failure_le_exp
       _ ≤ _ := hLp
 
 
+-- Separate the countable-space measurability proof from the filtration.
+private theorem measurable_minimumOccupationCoeff {N : ℕ}
+    (a : ℝ) (J : Finset (Fin N)) (i : Fin N) :
+    Measurable (fun x : Finset ℤ × (Fin N → ℤ) =>
+      minimumOccupationCoeff a J x.1 x.2 i) := by
+  exact measurable_of_countable _
+
 set_option maxHeartbeats 2000000 in
 theorem stopped_minimum_occupation_failure_le_exp
     {p : ℝ} (hp₀ : (1 : ℝ) / 2 < p) (hp₁ : p < 1) {m : ℕ} (hmN : m < N) :
@@ -1065,8 +1072,10 @@ theorem stopped_minimum_occupation_failure_le_exp
       let _ : MeasurableSpace (Array N) := Swarming.Enl.enlFilt (N := N) p m n
       exact measurable_pi_lambda _ (fun j => Swarming.Enl.enl_pos_measurable p m n le_rfl j)
     let _ : MeasurableSpace (Array N) := Swarming.Enl.enlFilt (N := N) p m n
-    exact (measurable_of_countable (fun x : Finset ℤ × (Fin N → ℤ) =>
-      minimumOccupationCoeff a J x.1 x.2 i)).comp ((hS n).prodMk hX)
+    have hpair : Measurable[Swarming.Enl.enlFilt p m n]
+        (fun U : Array N => ((if σ U ≤ n then S U else ∅), fun j : Fin N => (trajectory p m U n).pos j)) :=
+      (hS n).prodMk hX
+    exact (measurable_minimumOccupationCoeff a J i).comp hpair
   have hfB (n : ℕ) (i : Fin N) (U : Array N) : |f n i U| ≤ B :=
     abs_minimumOccupationCoeff_le ha J _ _ i
   refine (measureReal_mono ?_).trans (hL σ f hσ hf hfB)
@@ -1654,8 +1663,12 @@ theorem outside_minimum_occupation_failure_le_exp
       exact measurable_pi_lambda _ (fun j => (Swarming.Enl.enl_pos_measurable p m n le_rfl j).mono
         (le_sup_left : Swarming.Enl.enlFilt p m n ≤ groupFilt J p m n) le_rfl)
     let _ : MeasurableSpace (Array N) := groupFilt J p m n
-    exact (measurable_of_countable (fun x : Finset ℤ × (Fin N → ℤ) =>
-      minimumOccupationCoeff a J x.1 x.2 i)).comp ((hS.mono (le_sup_right : readMeas (outsideReads J) ≤ groupFilt J p m n) le_rfl).prodMk hX)
+    have hS' : Measurable[groupFilt J p m n] S :=
+      hS.mono (le_sup_right : readMeas (outsideReads J) ≤ groupFilt J p m n) le_rfl
+    have hpair : Measurable[groupFilt J p m n]
+        (fun U : Array N => (S U, fun j : Fin N => (trajectory p m U n).pos j)) :=
+      hS'.prodMk hX
+    exact (measurable_minimumOccupationCoeff a J i).comp hpair
   have hfB (n : ℕ) (i : Fin N) (U : Array N) : |f n i U| ≤ B :=
     abs_minimumOccupationCoeff_le ha J _ _ i
   have hfzero (n : ℕ) (i : Fin N) (U : Array N) (hi : i ∉ J) : f n i U = 0 := by
