@@ -67,29 +67,22 @@ Its proof covers all three parameter regimes.
 
 [![Lean and manuscript checks](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/lean-checks.yml/badge.svg?branch=main)](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/workflows/lean-checks.yml)
 
-The project uses Lean 4.33.1 with dependencies pinned in
+Lean 4.33.1; dependencies are pinned in
 [lean-toolchain](lean-toolchain) and [lake-manifest.json](lake-manifest.json).
-The [GitHub Actions workflow](.github/workflows/lean-checks.yml) checks
-the exact principal theorem statements, supporting Lean proofs, and
-manuscript statements on every push to `main`. The expanded workflow also
-replays the full Swarm axiom audit.
-Only the foundational axioms `propext`, `Classical.choice`, and `Quot.sound`
-are permitted.
 
 ### Verification status
 
-- Theorems 1.1 and 1.2: verified ([verification report](docs/VERIFICATION-94cc7117.md)).
-- Diameter audit: 1,322 declarations verified.
-- Manuscript-statement audit: **58 of 58 declarations verified** at
-  [`de67429`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/de67429e254d5858d680e4f75f25237b098408a7)
-  ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46366507902)).
-  In the [71-declaration run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46371940256),
-  69 declarations passed individual elaboration and axiom checks; two
-  failed. The corrected batch awaits full verification.
+- Theorems 1.1 and 1.2: verified.
+- Swarm axiom audit: 18,361 declarations verified.
+- Diameter axiom audit: 1,322 declarations verified.
+- Manuscript-statement audit: **71/71 declarations verified**.
+- Only `propext`, `Classical.choice`, and `Quot.sound` are used.
 
-The [statement-by-statement review](docs/STATEMENT-REVIEW.md) records the
-correspondence with the manuscript and the remaining checks.
-The workflow does not compile the LaTeX manuscript.
+[Successful CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46393272549) ·
+[Statement correspondence](docs/STATEMENT-REVIEW.md).
+
+The audit checks Lean statements and proofs, not LaTeX compilation or
+a line-by-line translation of the manuscript proofs.
 
 ### Reproducing the checks
 
