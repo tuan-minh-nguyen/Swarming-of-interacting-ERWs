@@ -2757,11 +2757,11 @@ def backwardBlocks {N : ℕ} (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N) :
     ℕ → Fin (m - 1) → ℝ :=
   fun x k => U (j, (z + 1 - (x : ℤ)), k.1 + 1)
 
-/-- The actual site-mark sequence on nonnegative sites. -/
-def backwardMarks {N : ℕ} (p : ℝ) (m : ℕ) (U : Array N) (j : Fin N) : ℕ → Bool :=
+/-- The actual sequence of marks read in decreasing site order. -/
+def backwardMarks {N : ℕ} (p : ℝ) (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N) : ℕ → Bool :=
   fun x => decide (SiteMark p m U j (z + 1 - (x : ℤ)))
 
-lemma backwardMark_iff_blocks {N : ℕ} (p : ℝ) (m : ℕ) (U : Array N) (j : Fin N)
+lemma backwardMark_iff_blocks {N : ℕ} (p : ℝ) (m : ℕ) (z : ℤ) (U : Array N) (j : Fin N)
     (x : ℕ) :
     SiteMark p m U j (z + 1 - (x : ℤ)) ↔ ∀ k : Fin (m - 1), p < backwardBlocks m z U j x k := by
   constructor
@@ -2774,7 +2774,7 @@ lemma backwardMark_iff_blocks {N : ℕ} (p : ℝ) (m : ℕ) (U : Array N) (j : F
     have hkl : l.1 + 1 = k := by dsimp [l]; omega
     simpa only [backwardBlocks, hkl] using hl
 
-@[simp] lemma backwardMarks_eq_markB {N : ℕ} (p : ℝ) (m : ℕ) (U : Array N)
+@[simp] lemma backwardMarks_eq_markB {N : ℕ} (p : ℝ) (m : ℕ) (z : ℤ) (U : Array N)
     (j : Fin N) (x : ℕ) :
     backwardMarks p m z U j x = SwarmMarks.markB (m - 1) p (backwardBlocks m z U j x) := by
   simp only [backwardMarks, SwarmMarks.markB, backwardMark_iff_blocks]
@@ -2794,6 +2794,11 @@ lemma measurePreserving_backwardBlocks {N : ℕ} (m : ℕ) (z : ℤ) (j : Fin N)
     fun c => (j, (z + 1 - (c.1 : ℤ)), c.2.1 + 1)
   have hf : Function.Injective f := by
     rintro ⟨x, k⟩ ⟨y, l⟩ h
+    have hx : x = y := by
+      have he := congrArg (fun c : Fin N × ℤ × ℕ => c.2.1) h
+      dsimp [f] at he
+      omega
+    subst y
     simp_all [f, Prod.ext_iff, Fin.ext_iff]
   have hflat := Measure.map_infinitePi_infinitePi_of_inj
     (P := fun _ : Fin N × ℤ × ℕ => uniform01) hf
@@ -2828,7 +2833,7 @@ theorem measurePreserving_backwardMarks {N : ℕ} {p : ℝ} (hp0 : 0 < p) (hp1 :
       (fun U : Array N => (fun (ω : ℕ → Fin (m - 1) → ℝ) (x : ℕ) =>
         SwarmMarks.markB (m - 1) p (ω x)) (backwardBlocks m z U j)) := by
     funext U x
-    exact backwardMarks_eq_markB p m U j x
+    exact backwardMarks_eq_markB p m z U j x
   rw [heq]
   exact h
 
@@ -2893,7 +2898,12 @@ theorem spatial_bilateral_exponential_moment (p : ℝ) (m : ℕ)
   have hq₁ : q < 1 := pow_lt_one₀ (by linarith) (by linarith) (by omega)
   obtain ⟨θ,hθ,hθ₁⟩ := exists_theta_paper hp₀ hp₁ hm
   let γ := (1-q)*Real.exp (2*θ)+q*((1-p)/p)*Real.exp (θ/p)
-  have hγ₀ : 0 < γ := by dsimp [γ]; positivity
+  have hγ₀ : 0 < γ := by
+    have h1 := sub_pos.mpr hq₁
+    have h2 : 0 ≤ (1-p)/p := by
+      exact div_nonneg (by linarith) (by linarith)
+    dsimp [γ]
+    positivity
   have hγ₁ : γ < 1 := hθ₁
   let C := momConst p q θ γ * momConst p q θ γ
   refine ⟨θ/2,C,by positivity,?_ ,?_⟩
@@ -2921,7 +2931,7 @@ theorem spatial_bilateral_exponential_moment (p : ℝ) (m : ℕ)
         (measurable_const.mul ((measurable_const.mul (measurable_Gsup p 0)).sub measurable_const)))
     change (∫⁻ U, ENNReal.ofReal (Real.exp ((θ/2)*(2*Gsup p (backwardMarks p m z U j) 0-1))) ∂arrayMeasure N) ≤ _
     rw [hmap.lintegral_comp hmeas]
-    refine (lintegral_mono (fun ω => ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr ?_))).trans
+    refine (lintegral_mono (g := fun ω => ENNReal.ofReal (Real.exp (θ * (hof p ω 0 + Gsup p ω 0)))) (fun ω => ENNReal.ofReal_le_ofReal (Real.exp_le_exp.mpr ?_))).trans
       (lintegral_exp_hofGsup_le hp₀ hp₁ hq₀.le hq₁.le hθ hγ₀ hγ₁
         (show (1-q)*Real.exp (2*θ)+q*((1-p)/p)*Real.exp (θ/p) ≤ γ from le_rfl) 0)
     have hh := one_le_hof hp₀.le hp₁ ω 0
