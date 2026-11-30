@@ -63,6 +63,11 @@ At [`de67429`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/
 [CI run 46366507902](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46366507902)
 passed both workflow jobs, including all 58 manuscript declarations and
 the 1,322-declaration diameter audit. All reported axiom dependencies were permitted.
+In [CI run 46371940256](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46371940256),
+69 of 71 manuscript declarations passed their individual checks. The full
+run failed and is not a replacement certificate. The corrected batch retains
+all 71 statements.
+
 The following table records statement coverage, not a count of completed
 manuscript proofs.
 
@@ -70,7 +75,7 @@ manuscript proofs.
 | --- | --- | --- |
 | `main` | `common_speed`, `M4Blk.main_claim` | Verified |
 | `maxdistance` | `Swarming.swarm_diameter` | Verified in the principal theorem certificate |
-| `crossing` | `crossing_stopped`, `crossing_at_time`, `crossing_conditional` | Verified integrated inequality; explicit conditional probability and stopped measurability on the starting event await verification |
+| `crossing` | `crossing_stopped`, `crossing_at_time`, `crossing_conditional` | Integrated inequality certified; stopped conditional formulation passed individual checks in the 71-declaration run |
 | `transience` | `transience` | Verified convergence and uniform sublinear backward displacement |
 | `ball` | `ballistic` | Verified full liminf–limsup inequality with the constant chosen before N |
 | `spatial` | `spatial_averages`, `spatial_moments`, `hstar_truncation`, `spatial_uniform_exponential_moments`, `spatial_uniform_real_exponential_moments`, `hstar_series_convergence` | Verified uniform nonnegative integral bounds, ordinary expectations and explicit backward series convergence |
@@ -80,7 +85,7 @@ manuscript proofs.
 | `diameter` | `sublinear_diameter` | Verified |
 | `tight` | `cubic_block` | Verified |
 | `extremal-coalescence` | `extremal_coalescence_max`, `extremal_coalescence_min` | Verified |
-| `record-trial` | `record_trial_stopped`, `record_trial_concentration`, `record_trial_conditional` | Verified integrated lower bound and concentration; stopped conditional probability formulation awaits verification |
+| `record-trial` | `record_trial_stopped`, `record_trial_concentration`, `record_trial_conditional` | Integrated bound and concentration certified; stopped conditional formulation passed individual checks |
 | `max-linear-block` | `linear_block` | Verified |
 | `max-minimum-occupation` | `outside_minimum_occupation_all_scales` | Verified for outside-array measurable random sets and almost surely finite stopping times |
 | `record-tightness` | `record_tightness` | Verified threshold formulation |
@@ -88,17 +93,16 @@ manuscript proofs.
 | `record-average` | `finite_record_reward_cesaro`, `record_duration_second_moment`, `record_duration_second_moment_integrable`, `regeneration_basic` | Verified finite-path observation, nonnegative moment bounds and real integrability |
 | `max-two-local` | `two_walker_block` | Verified |
 | `max-occupation` | `regeneration_occupation_expectation`, `regeneration_occupation_integrable` | Both verified |
-| `max-trial-lemma` | `max_trial_stopped`, `max_trial_conditional` | Verified integrated inequality on measurable stopped events; explicit stopped conditional probability awaits verification |
+| `max-trial-lemma` | `max_trial_stopped`, `max_trial_conditional` | Integrated inequality certified; stopped conditional formulation passed individual checks |
 
 ### Formulation checks
 
-- The new `stopped_martingale_conditional` declaration retains the probability of the conditioning event in the maximal deviation estimate. Its verification is pending.
+- The new `stopped_martingale_conditional` declaration retains the probability of the conditioning event in the maximal deviation estimate. It passed the individual elaboration and axiom checks in the 71-declaration run.
 - The stopped conditional probability statements are expressed as inequalities
   tested on measurable stopped events. The new record-trial conditional probability declaration uses the actual
-  stopped sigma algebra and the integral testing characterization. The other
-  stopped conditional formulations still require this correspondence check;
+  stopped sigma algebra and the integral testing characterization. The crossing and diameter-trial conditional formulations also passed individual checks;
   no conditioning on exact real-valued histories is used.
-- The batch includes the projected weight and potential formulas, correction bounds, absolute correction sum, conditional drift, martingale property, logarithmic second moments, strong law, and uniform occupation bound for arbitrary positive error coefficient. These additional declarations await CI verification.
+- The batch includes the projected weight and potential formulas, correction bounds, absolute correction sum, conditional drift, martingale property, logarithmic second moments, strong law, and uniform occupation bound for arbitrary positive error coefficient. Seven of the nine additional declarations passed individual checks. The martingale declaration had an incorrect namespace, and the uniform occupation bound had a finite-sum rewriting error; both are corrected in the next batch.
 - The projected potential in the manuscript's occupation comparison agrees
   with `Swarming.Enl.ProjLedger.projH`, which is defined by conditional
   expectation for each fixed spatial argument. The verified spatial correction

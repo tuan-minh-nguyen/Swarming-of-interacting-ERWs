@@ -2952,7 +2952,7 @@ theorem occupation_conditional_drift (N m t : ℕ) (p ε : ℝ)
 
 theorem occupation_martingale (N m : ℕ) (p ε : ℝ)
     (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hε : 0 < ε) (i j : Fin N) :
-    ProbabilityTheory.Martingale (fun t (U : Array N) => ProjLedger.Qpl p m ε i j t U)
+    Martingale (fun t (U : Array N) => ProjLedger.Qpl p m ε i j t U)
       (enlFilt p m) (arrayMeasure N) :=
   ProjLedger.martingale_Qpl hp₀ hp₁ m hε
 
@@ -2997,7 +2997,7 @@ private theorem occupation_log_absorb {C c B D δ : ℝ}
   filter_upwards [h] with T hT
   have hh := mul_le_mul_of_nonneg_left hT hk.le
   have he (x : ℝ) : k * (C/k + x^2/(B*k) + x/(D*k)) =
-      C + x^2/B + x/D := by field_simp; ring
+      C + x^2/B + x/D := by field_simp
   rw [he] at hh
   dsimp only [k] at hh
   linarith
@@ -3213,13 +3213,29 @@ theorem occupation_uniform_bound (p : ℝ) (m : ℕ) (ε : ℝ)
   have hmain := hU 0 n (Nat.zero_le n)
   have hrzero : (runMax p m U j 0).toNat = 0 := by
     simp [runMax, trajectory]
-  rw [hrzero, Finset.Ico_zero_eq_range, Finset.Ico_zero_eq_range, hQzero,
-    sub_zero, Nat.cast_zero, sub_zero] at hmain
-  have hsp := mul_le_mul_of_nonneg_left hprev hB.le
-  rw [hrcast] at hsp
+  have hIco (k : ℕ) : Finset.Ico 0 k = Finset.range k := by
+    ext x
+    simp [Finset.mem_Ico]
+  simp only [hrzero, hIco, hQzero, Nat.cast_zero, sub_zero] at hmain
   change -ProjLedger.Zproj p m δ i j 0 U ≤ _ at hZ₀
-  dsimp only [δ] at hmain hZbound hQbound hZ₀
-  linarith
+  have hfinal : δ * (n : ℝ) + δ * (n : ℝ) + δ * (n : ℝ) +
+      δ * (n : ℝ) = ε * (n : ℝ) := by dsimp [δ]; ring
+  have hmain' : (∑ u ∈ Finset.range n, SwarmOcc.occInd
+      (fun s => (trajectory p m U s).pos i) (fun s => runMax p m U j s) u) ≤
+        ProjLedger.Zproj p m δ i j n U - ProjLedger.Zproj p m δ i j 0 U -
+          ProjLedger.Qpl p m δ i j n U + δ * (n : ℝ) +
+          B * ∑ x ∈ Finset.range r, previous_h p m U j x ^ 2 := by
+    simpa only [r] using hmain
+  have hc : (vCoef p m + B*(K+1)) * (runMax p m U i n : ℝ) =
+      vCoef p m * (runMax p m U i n : ℝ) +
+        B * ((K+1) * (runMax p m U i n : ℝ)) := by ring
+  have hsp' : B * (∑ x ∈ Finset.range r, previous_h p m U j x ^ 2) ≤
+      B * ((K+1) * (runMax p m U i n : ℝ)) := by
+    calc
+      _ ≤ B * ((K+1) * (r : ℝ)) := mul_le_mul_of_nonneg_left hprev hB.le
+      _ = _ := by rw [hrcast]
+  rw [hc, ← hfinal]
+  linarith only [hmain', hZbound, hQbound, hZ₀, hsp']
 
 end OccupationComparison
 

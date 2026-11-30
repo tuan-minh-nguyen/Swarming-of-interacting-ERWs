@@ -83,7 +83,9 @@ are permitted.
 - Manuscript-statement audit: **58 of 58 declarations verified** at
   [`de67429`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/de67429e254d5858d680e4f75f25237b098408a7)
   ([CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46366507902)).
-  The expanded 71-declaration audit awaits verification.
+  In the [71-declaration run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46371940256),
+  69 declarations passed individual elaboration and axiom checks; two
+  failed. The corrected batch awaits full verification.
 
 The [statement-by-statement review](docs/STATEMENT-REVIEW.md) records the
 correspondence with the manuscript and the remaining checks.
