@@ -1822,11 +1822,13 @@ private theorem summable_weighted_duration_bound {c : ℝ} (hc : 0 < c) :
     rw [← Real.rpow_mul (Nat.cast_nonneg n)]
     norm_num
   have hb := h.bound (show (0 : ℝ) < 1 by norm_num)
-  rw [hp] at hb
   apply (Real.summable_nat_rpow.mpr (show (-2 : ℝ) < -1 by norm_num)).mul_left 3 |>.of_norm_bounded_eventually_nat
   filter_upwards [hb, eventually_ge_atTop (1 : ℕ)] with n hn hn₁
   have hnpos : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
   have hnge : (1 : ℝ) ≤ n := by exact_mod_cast hn₁
+  change ‖Real.exp (-c * (n : ℝ) ^ (1 / 3 : ℝ))‖ ≤
+    1 * ‖((n : ℝ) ^ (1 / 3 : ℝ)) ^ (-9 : ℝ)‖ at hn
+  rw [congrFun hp n] at hn
   rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _),
     abs_of_nonneg (Real.rpow_nonneg hnpos.le _), one_mul] at hn
   rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
@@ -1889,7 +1891,7 @@ theorem record_duration_second_moment (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
   have hs : Summable (fun u : ℕ => (2 * (u : ℝ) + 1) * q u) := by
     apply ((summable_weighted_duration_bound hc).mul_left C).of_norm_bounded_eventually_nat
     filter_upwards [htail] with u hu
-    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (by positivity) (hq u))]
     calc
       _ ≤ (2 * (u : ℝ) + 1) * (C * Real.exp (-c * (u : ℝ) ^ (1 / 3 : ℝ))) :=
         mul_le_mul_of_nonneg_left hu (by positivity)
@@ -1904,6 +1906,8 @@ theorem record_duration_second_moment (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
       ∫⁻ U, ∑' u : ℕ, ∑' r : ℕ, g r u U ∂μ := by
     apply lintegral_mono
     intro U
+    change (∑ r ∈ range (D U), (((recordDuration (X U) r).toNat ^ 2 : ℕ) : ℝ≥0∞))
+      ≤ ∑' u : ℕ, ∑' r : ℕ, g r u U
     rw [ENNReal.tsum_comm]
     calc
       _ ≤ ∑ r ∈ range (D U), ∑' u : ℕ, g r u U := by
@@ -1933,11 +1937,14 @@ theorem record_duration_second_moment (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
       rw [← ENNReal.tsum_mul_left]
       apply tsum_congr
       intro r
-      rw [g, lintegral_indicator (hB r u), setLIntegral_const]
-    rw [hinner, hfactor u, mul_left_comm, ENNReal.ofReal_mul (by positivity)]
-    congr 2
-    push_cast
-    simp
+      dsimp only [g]
+      rw [lintegral_indicator (hB r u), setLIntegral_const]
+    have hcast : ENNReal.ofReal (2 * (u : ℝ) + 1) = ((2*u+1 : ℕ) : ℝ≥0∞) := by
+      rw [← ENNReal.ofReal_natCast (2*u+1)]
+      push_cast
+      rfl
+    rw [hinner, hfactor u, ENNReal.ofReal_mul (by positivity), hcast]
+    ac_rfl
   exact ne_top_of_le_ne_top (by rw [htotal]; exact ENNReal.mul_ne_top hb hs.tsum_ofReal_ne_top) hbound
 
 end RecordMoments
