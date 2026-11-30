@@ -8,6 +8,8 @@ open scoped Topology BigOperators ENNReal
 
 namespace ManuscriptStatements
 
+attribute [local instance 10] Classical.propDecidable
+
 -- Theorem 1.1: the lower bound is chosen before N.
 theorem common_speed (p : ℝ) (m : ℕ) (hp₀ : 1 / 2 < p)
     (hp₁ : p < 1) (hm : 2 ≤ m) :
@@ -542,6 +544,53 @@ theorem extremal_coalescence_min (N : ℕ) [Nonempty (Fin N)]
   change t - x i t = t - x j t at he
   linarith
 
+
+-- Lemma record-trial: the integrated conditional inequality for every event
+-- measurable at the group first hitting time (all finite time slices).
+theorem record_trial_stopped (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (A : Finset (Fin N)) (hA : A.Nonempty)
+    (y : ℤ) (hy : 0 ≤ y) (H : Set (Array N))
+    (hH : ∀ n : ℕ, MeasurableSet[Swarming.Enl.enlFilt p m n]
+      (H ∩ {U : Array N | Swarming.Enl.sigmaA p m U hA y = (n : WithTop ℕ)})) :
+    ENNReal.ofReal (1-p) ^ ((2*m-1)*A.card) * arrayMeasure N H ≤
+      arrayMeasure N (H ∩ Swarming.Enl.GammaSet p m hA y) := by
+  classical
+  let μ := arrayMeasure N
+  let E (n : ℕ) := H ∩ {U : Array N |
+    Swarming.Enl.sigmaA p m U hA y = (n : WithTop ℕ)}
+  let G := Swarming.Enl.GammaSet p m hA y
+  have hE (n : ℕ) : MeasurableSet (E n) :=
+    (Swarming.Enl.enlFilt (N := N) p m).le n _ (hH n)
+  have hG : MeasurableSet G := Swarming.Enl.measurableSet_GammaSet m A hA y
+  have hd : Pairwise (fun n k => Disjoint (E n) (E k)) := by
+    intro n k hne
+    exact Set.disjoint_left.mpr (fun U hn hk => hne (WithTop.coe_injective (hn.2.symm.trans hk.2)))
+  have hd' : Pairwise (fun n k => Disjoint (E n ∩ G) (E k ∩ G)) :=
+    fun _ _ hne => (hd hne).mono Set.inter_subset_left Set.inter_subset_left
+  have hcover : ∀ᵐ U ∂μ, U ∈ (⋃ n, E n) ↔ U ∈ H := by
+    filter_upwards [Swarming.Enl.ae_sigmaA_ne_top hp₀.le m A hA hy] with U hU
+    constructor
+    · intro h
+      obtain ⟨n, hn⟩ := Set.mem_iUnion.mp h
+      exact hn.1
+    · intro h
+      obtain ⟨n, hn⟩ := WithTop.ne_top_iff_exists.mp hU
+      exact Set.mem_iUnion.mpr ⟨n,h,hn.symm⟩
+  have he : μ (⋃ n, E n) = μ H := measure_congr hcover
+  have hstep (n : ℕ) : ENNReal.ofReal (1-p) ^ ((2*m-1)*A.card) * μ (E n) ≤
+      μ (E n ∩ G) := by
+    have h := record_trial_slice N m p hp₀ hp₁ A hA y hy n (E n) (hH n)
+    have hi : E n ∩ {U : Array N | Swarming.Enl.sigmaA p m U hA y = (n : WithTop ℕ)} = E n :=
+      Set.inter_eq_left.mpr Set.inter_subset_right
+    rwa [hi] at h
+  calc
+    _ = ENNReal.ofReal (1-p) ^ ((2*m-1)*A.card) * μ (⋃ n, E n) := by rw [he]
+    _ = ∑' n, ENNReal.ofReal (1-p) ^ ((2*m-1)*A.card) * μ (E n) := by
+      rw [measure_iUnion hd hE, ENNReal.tsum_mul_left]
+    _ ≤ ∑' n, μ (E n ∩ G) := ENNReal.tsum_le_tsum hstep
+    _ = μ (⋃ n, E n ∩ G) := (measure_iUnion hd' (fun n => (hE n).inter hG)).symm
+    _ ≤ μ (H ∩ G) := measure_mono (Set.iUnion_subset fun n => Set.inter_subset_inter_left _ Set.inter_subset_left)
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -572,3 +621,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.extremal_coalescence_max
 
 #print axioms ManuscriptStatements.extremal_coalescence_min
+
+#print axioms ManuscriptStatements.record_trial_stopped
