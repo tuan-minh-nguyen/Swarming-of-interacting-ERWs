@@ -2580,6 +2580,165 @@ theorem separated_group_enlarged_drift (N m : ℕ) (p : ℝ)
     (measurableSet_sepSet p m n I J) (fun _ h => h)
 
 end EnlargedGroupDrift
+
+section OccupationComparison
+
+open Swarming.Trajectory Swarming.Enl Swarming.Enl.VdriftAssembly
+open LocOccCarrier
+
+-- Weight at x-1, including the prescribed value h(-1)=1.
+noncomputable def previous_h (p : ℝ) (m : ℕ) {N : ℕ} (U : Array N) (j : Fin N)
+    (x : ℕ) : ℝ :=
+  if x = 0 then 1 else SwarmMarks.hof p (SwarmLogRatio.siteMarks p m U j) (x-1)
+
+theorem previous_h_at_record (N m : ℕ) (p : ℝ) (U : Array N) (j : Fin N) (n : ℕ) :
+    previous_h p m U j (runMax p m U j n).toNat = HprevAt p m n j U := by
+  rw [runMax_eq_recVal]
+  rfl
+
+theorem correction_at_advance (N m : ℕ) (p ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hε : 0 < ε)
+    (U : Array N) (i j : Fin N) (n : ℕ) :
+    |Jcorr p m ε i j U n| ≤
+      (50 / (ε * (1-aRec p m)^2)) *
+      previous_h p m U j (runMax p m U j n).toNat ^ 2 *
+      (if (runMax p m U j (n+1)).toNat = (runMax p m U j n).toNat+1 ∧
+          runMax p m U j n < (trajectory p m U (n+1)).pos i then 1 else 0) := by
+  let h := HprevAt p m n j U
+  have hh : 1 ≤ h := one_le_HprevAt hp₀ hp₁ m n j U
+  have ha₀ := zero_le_aRec hp₀ hp₁ m
+  have ha₁ := aRec_lt_one hp₀ hp₁ m
+  have hden : 0 < ε * (1-aRec p m)^2 := by positivity
+  have hb₀ : 0 ≤ bRec p m n j U := LocOccEnd.bRec_nonneg hp₀ hp₁ m n j U
+  have hb₁ : 0 ≤ bRec p m (n+1) j U := LocOccEnd.bRec_nonneg hp₀ hp₁ m (n+1) j U
+  have h0 : bRec p m n j U ≤ 5*h := by
+    change h+2 ≤ 5*h
+    linarith
+  have h1 : bRec p m (n+1) j U ≤ 5*h :=
+    (SiteHMax.bRec_succ_le hp₀ hp₁ m n j U).trans (by linarith)
+  by_cases he : (runMax p m U j (n+1)).toNat = (runMax p m U j n).toNat+1 ∧
+      runMax p m U j n < (trajectory p m U (n+1)).pos i
+  · rw [if_pos he, mul_one, previous_h_at_record]
+    have hJ := SwarmOcc.J_abs_le ha₀ ha₁ hb₀ hb₁ hε
+      ((trajectory p m U (n+1)).pos i-runMax p m U j n)
+      ((trajectory p m U (n+1)).pos i-runMax p m U j (n+1))
+    have hsq₀ := pow_le_pow_left₀ hb₀ h0 2
+    have hsq₁ := pow_le_pow_left₀ hb₁ h1 2
+    unfold Jcorr
+    refine hJ.trans ?_
+    rw [div_mul_eq_mul_div]
+    exact div_le_div_of_nonneg_right (by nlinarith only [hsq₀,hsq₁]) hden.le
+  · rw [if_neg he,mul_zero]
+    have hn₀ := zero_le_runMax p m U j n
+    have hn₁ := zero_le_runMax p m U j (n+1)
+    have hmono := runMax_toNat_mono (p := p) (m := m) (U := U) (j := j) (Nat.le_succ n)
+    have hstep := runMax_toNat_step (p := p) (m := m) (U := U) (j := j) n
+    have hJ : Jcorr p m ε i j U n = 0 := by
+      by_cases hsame : (runMax p m U j (n+1)).toNat = (runMax p m U j n).toNat
+      · have hr : runMax p m U j (n+1) = runMax p m U j n := by
+          have e := congrArg (fun x : ℕ => (x : ℤ)) hsame
+          rwa [Int.toNat_of_nonneg hn₁, Int.toNat_of_nonneg hn₀] at e
+        have hrec : recVal j (prefOf p m (n+1) U) = recVal j (prefOf p m n U) := by
+          rwa [← runMax_eq_recVal, ← runMax_eq_recVal]
+        have hb : bRec p m (n+1) j U = bRec p m n j U := by
+          change HprevAt p m (n+1) j U + 2 = HprevAt p m n j U + 2
+          unfold HprevAt
+          rw [hrec]
+        exact SwarmOcc.J_eq_zero_of hr hb
+      · have hadv : (runMax p m U j (n+1)).toNat = (runMax p m U j n).toNat+1 := by omega
+        have hx : (trajectory p m U (n+1)).pos i ≤ runMax p m U j n :=
+          le_of_not_gt (fun h => he ⟨hadv,h⟩)
+        have hr : runMax p m U j n ≤ runMax p m U j (n+1) := by
+          have h := Int.ofNat_le.mpr hmono
+          rwa [Int.toNat_of_nonneg hn₀, Int.toNat_of_nonneg hn₁] at h
+        unfold Jcorr
+        rw [LocOccEnd.Fcorr_eq_zero_of_nonpos _ _ _ (sub_nonpos.mpr (hx.trans hr)),
+          LocOccEnd.Fcorr_eq_zero_of_nonpos _ _ _ (sub_nonpos.mpr hx)]
+        ring
+    rw [hJ,abs_zero]
+
+-- Exact spatial summation limits in the occupation comparison.
+theorem occupation_comparison (p : ℝ) (m : ℕ) (ε : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (hm : 2 ≤ m) (hε : 0 < ε) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (N : ℕ) (i j : Fin N), i ≠ j →
+      ∀ᵐ U ∂arrayMeasure N, ∀ s t : ℕ, s ≤ t →
+        (∑ u ∈ Finset.Ico s t, SwarmOcc.occInd
+          (fun n => (trajectory p m U n).pos i) (fun n => runMax p m U j n) u)
+        ≤ Swarming.Enl.ProjLedger.Zproj p m ε i j t U
+          - Swarming.Enl.ProjLedger.Zproj p m ε i j s U
+          - (Swarming.Enl.ProjLedger.Qpl p m ε i j t U -
+             Swarming.Enl.ProjLedger.Qpl p m ε i j s U)
+          + ε * ((t : ℝ)-(s : ℝ))
+          + C * ∑ x ∈ Finset.Ico (runMax p m U j s).toNat (runMax p m U i t).toNat,
+              previous_h p m U j x ^ 2 := by
+  classical
+  let C := 50 / (ε * (1-aRec p m)^2)
+  have ha := aRec_lt_one hp₀ hp₁ m
+  have hC : 0 < C := by dsimp [C]; positivity
+  refine ⟨C,hC,?_⟩
+  intro N i j hij
+  filter_upwards [LocOcc.ae_step_ledger_actual hp₀ hp₁ hm hij hε] with U hU
+  intro s t hst
+  let r (n : ℕ) := (runMax p m U j n).toNat
+  let X (n : ℕ) := (trajectory p m U n).pos i
+  let W := (runMax p m U i t).toNat
+  let g (x : ℕ) := previous_h p m U j x ^ 2
+  let S := (Finset.Ico s t).filter (fun n => r (n+1)=r n+1 ∧ runMax p m U j n < X (n+1))
+  have hmono : Monotone r := fun a b hab => runMax_toNat_mono hab
+  have hsup : S.image r ⊆ Finset.Ico (r s) W := by
+    intro x hx
+    obtain ⟨n,hn,rfl⟩ := Finset.mem_image.mp hx
+    obtain ⟨hnt,hadv,hx⟩ := Finset.mem_filter.mp hn
+    obtain ⟨hs,ht⟩ := Finset.mem_Ico.mp hnt
+    refine Finset.mem_Ico.mpr ⟨hmono hs,?_⟩
+    have hn : 0 ≤ runMax p m U j n := zero_le_runMax p m U j n
+    have hW : X (n+1) ≤ (W : ℤ) := by
+      have h := runMax_toNat_mono (p := p) (m := m) (U := U) (j := i)
+        (show n+1 ≤ t by omega)
+      have h' := Int.ofNat_le.mpr h
+      rw [Int.toNat_of_nonneg (zero_le_runMax p m U i (n+1))] at h'
+      exact (le_runMax p m U i (n+1)).trans h'
+    have hh : (r n : ℤ) < (W : ℤ) := by
+      change ((runMax p m U j n).toNat : ℤ) < _
+      rw [Int.toNat_of_nonneg hn]
+      exact hx.trans_le hW
+    exact_mod_cast hh
+  have hinj : ∀ a ∈ S, ∀ b ∈ S, r a = r b → a = b := by
+    intro a ha b hb he
+    by_contra hne
+    rcases lt_or_gt_of_ne hne with hab | hba
+    · have h := hmono (show a+1 ≤ b by omega)
+      have h' := (Finset.mem_filter.mp ha).2.1
+      omega
+    · have h := hmono (show b+1 ≤ a by omega)
+      have h' := (Finset.mem_filter.mp hb).2.1
+      omega
+  have hJ : (∑ u ∈ Finset.Ico s t, Jcorr p m ε i j U u) ≤ C * ∑ x ∈ Finset.Ico (r s) W, g x := by
+    calc
+      _ ≤ ∑ u ∈ Finset.Ico s t, |Jcorr p m ε i j U u| :=
+        Finset.sum_le_sum (fun u _ => le_abs_self _)
+      _ ≤ ∑ u ∈ Finset.Ico s t, C * g (r u) *
+          (if r (u+1)=r u+1 ∧ runMax p m U j u < X (u+1) then 1 else 0) :=
+        Finset.sum_le_sum (fun u _ => correction_at_advance N m p ε hp₀ hp₁ hε U i j u)
+      _ = C * ∑ u ∈ S, g (r u) := by
+        rw [Finset.mul_sum, S, Finset.sum_filter]
+        apply Finset.sum_congr rfl
+        intro u hu
+        split <;> simp_all
+      _ = C * ∑ x ∈ S.image r, g x := by rw [Finset.sum_image hinj]
+      _ ≤ _ := mul_le_mul_of_nonneg_left
+        (Finset.sum_le_sum_of_subset_of_nonneg hsup (fun x _ _ => sq_nonneg _)) hC.le
+  have h := LocOcc.window_le_of_step
+    (occ := fun u => SwarmOcc.occInd (fun n => (trajectory p m U n).pos i)
+      (fun n => runMax p m U j n) u)
+    (J := fun u => Jcorr p m ε i j U u)
+    (Z := fun n => Swarming.Enl.ProjLedger.Zproj p m ε i j n U)
+    (Q := fun n => Swarming.Enl.ProjLedger.Qpl p m ε i j n U) hst hU
+  change _ ≤ _ - _ - (_ - _) + ε*((t : ℝ)-(s : ℝ)) + C*∑ x ∈ Finset.Ico (r s) W, g x
+  linarith only [h,hJ]
+
+end OccupationComparison
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -2646,3 +2805,5 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.separated_group_enlarged_strict
 #print axioms ManuscriptStatements.separated_group_enlarged_drift
+
+#print axioms ManuscriptStatements.occupation_comparison
