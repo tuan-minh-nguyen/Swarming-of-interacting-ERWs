@@ -627,6 +627,87 @@ theorem regeneration_basic (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
   · exact (seedCond_first_regeneration_one_pos hN₀ hV).trans_le
       (measureReal_mono (fun _ h => h.2) (measure_ne_top μstar _))
 
+
+section Crossing
+
+open Swarming.Trajectory SwarmSpeed SwarmSpeed.Frozen SwarmDischarge SwarmStop
+
+-- Lemma crossing, deterministic time, for every measurable subevent of
+-- the starting-position and already-visited condition, including b0 = 0.
+theorem crossing_at_time (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (i j : Fin N) (hij : i ≠ j)
+    (b0 b1 s : ℕ) (hb : b0 < b1) (A : Set (Array N))
+    (hA : MeasurableSet[Swarming.Enl.enlFilt p m s] A)
+    (hsub : A ⊆ {U : Array N | badPos p m U i j (b1 : ℤ) s}) :
+    (arrayMeasure N).real ({U : Array N |
+      ∃ n : ℕ, (trajectory p m U (s+n)).pos i = (b0 : ℤ) ∧
+        ∀ k < n, (trajectory p m U (s+k)).pos i ≠ (b1 : ℤ)+1} ∩ A) ≤
+      ∫ U in A, R (windowWeight p m j U) b0 b1 ∂(arrayMeasure N) := by
+  have hA₀ : MeasurableSet A := (Swarming.Enl.enlFilt (N := N) p m).le s _ hA
+  have hF := subset_frozen_cross_prob_hitsBefore_le_R p m hp₀ hp₁ i j hA hsub hb hij
+  have hEq : (∫ U in A, R (revealedWF p m j s U) b0 b1 ∂(arrayMeasure N)) =
+      ∫ U in A, R (windowWeight p m j U) b0 b1 ∂(arrayMeasure N) := by
+    refine setIntegral_congr_fun hA₀ (fun U hU => ?_)
+    exact (SwarmBad.windowPotential_eq_revealed_nat hp₀.le m s b0 b1 (hsub hU)).symm
+  rw [← hEq]
+  refine le_trans (measureReal_mono ?_ (measure_ne_top _ _)) hF
+  rintro U ⟨⟨n,hn,hprev⟩,hUA⟩
+  have hbad := hsub hUA
+  have hstop : exitAfterStart p m i b0 b1 s U ≤ ((s+n : ℕ) : WithTop ℕ) := by
+    by_contra h
+    have hlt : ((s+n : ℕ) : WithTop ℕ) < exitAfterStart p m i b0 b1 s U :=
+      lt_of_not_ge h
+    have hinter := trajExit_interior (N := N) (σ := fun _ => (s : WithTop ℕ))
+      (U := U) (k := s+n) p m (by exact_mod_cast (Nat.le_add_right s n)) hlt
+    omega
+  have hne : exitAfterStart p m i b0 b1 s U ≠ ⊤ :=
+    ne_top_of_le_ne_top WithTop.coe_ne_top hstop
+  obtain ⟨r,hr⟩ := WithTop.ne_top_iff_exists.mp hne
+  have hr' : exitAfterStart p m i b0 b1 s U = (r : WithTop ℕ) := hr.symm
+  rw [hr'] at hstop
+  have hsr : s ≤ r := by
+    have h := exitAfterStart_le p m i b0 b1 s U
+    rw [hr'] at h
+    exact_mod_cast h
+  have hrn : r ≤ s+n := by exact_mod_cast hstop
+  have hneTop : (trajectory p m U r).pos i ≠ (b1 : ℤ)+1 := by
+    intro ht
+    by_cases he : r = s+n
+    · rw [he, hn] at ht
+      omega
+    · have h := hprev (r-s) (by omega)
+      rw [Nat.add_sub_of_le hsr] at h
+      exact h ht
+  have hpos : (trajectory p m U r).pos i = (b0 : ℤ) := by
+    rcases exit_eq_boundary p m i hb hbad.1 hr' with hbottom | htop
+    · exact hbottom
+    · exact False.elim (hneTop htop)
+  refine ⟨⟨r-s,?_,?_⟩,hUA⟩
+  · change Xtil p m i b0 b1 s A (s+(r-s)) U = b0
+    rw [Nat.add_sub_of_le hsr, Xtil_of_mem hsr hUA]
+    have hz : zWalk p m i b0 b1 s r U = (trajectory p m U r).pos i := by
+      calc
+        _ = (trajectory p m U (exitAfterStart p m i b0 b1 s U).untopA).pos i :=
+          stoppedProcess_eq_of_ge (by rw [hr']; exact le_rfl)
+        _ = _ := congrArg (fun t : WithTop ℕ => (trajectory p m U t.untopA).pos i) hr'
+    change (zWalk p m i b0 b1 s r U).toNat = b0
+    rw [hz,hpos]
+    simp
+  · intro k hk
+    change Xtil p m i b0 b1 s A (s+k) U ≠ b1+1
+    have hlt : ((s+k : ℕ) : WithTop ℕ) < exitAfterStart p m i b0 b1 s U := by
+      rw [hr']
+      exact_mod_cast (by omega : s+k < r)
+    have hcur := nWalk_current_of_not_stopped p m i
+      (b0 := b0) (b1 := b1) (s := s) (n := s+k) (U := U) (by omega) hlt
+    rw [Xtil_of_mem (A := A) (by omega) hUA]
+    intro h
+    have he := congrArg (fun z : ℕ => (z : ℤ)) h
+    rw [Nat.cast_add, Nat.cast_one, hcur] at he
+    exact hprev k (by omega) he
+
+end Crossing
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -661,3 +742,5 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.record_trial_stopped
 
 #print axioms ManuscriptStatements.regeneration_basic
+
+#print axioms ManuscriptStatements.crossing_at_time
