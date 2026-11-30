@@ -80,7 +80,7 @@ manuscript proofs.
 | `diameter` | `sublinear_diameter` | Verified |
 | `tight` | `cubic_block` | Verified |
 | `extremal-coalescence` | `extremal_coalescence_max`, `extremal_coalescence_min` | Verified |
-| `record-trial` | `record_trial_stopped`, `record_trial_concentration` | Verified integrated lower bound and concentration |
+| `record-trial` | `record_trial_stopped`, `record_trial_concentration`, `record_trial_conditional` | Verified integrated lower bound and concentration; stopped conditional probability formulation awaits verification |
 | `max-linear-block` | `linear_block` | Verified |
 | `max-minimum-occupation` | `outside_minimum_occupation_all_scales` | Verified for outside-array measurable random sets and almost surely finite stopping times |
 | `record-tightness` | `record_tightness` | Verified threshold formulation |
@@ -93,10 +93,10 @@ manuscript proofs.
 ### Formulation checks
 
 - The stopped conditional probability statements are expressed as inequalities
-  tested on measurable stopped events. The conversion to conditional
-  expectation inequalities should use the stopped sigma algebra and the
-  measurability of the corresponding bound, not conditioning on exact
-  real-valued histories.
+  tested on measurable stopped events. The new record-trial conditional probability declaration uses the actual
+  stopped sigma algebra and the integral testing characterization. The other
+  stopped conditional formulations still require this correspondence check;
+  no conditioning on exact real-valued histories is used.
 - The projected potential in the manuscript's occupation comparison agrees
   with `Swarming.Enl.ProjLedger.projH`, which is defined by conditional
   expectation for each fixed spatial argument. The verified spatial correction

@@ -3969,6 +3969,70 @@ theorem record_duration_second_moment_integrable (N m : ℕ) [Nonempty (Fin N)] 
 
 end ExactRecordStatements
 
+section StoppedConditionalProbability
+
+open Swarming.Enl
+
+-- An integral inequality on all events in a sub-sigma algebra is
+-- equivalent to the corresponding order of conditional expectations.
+private theorem condExp_le_of_tests {Ω : Type*} {m₀ m : MeasurableSpace Ω}
+    (hm : m ≤ m₀) (μ : @Measure Ω m₀) [IsFiniteMeasure μ]
+    (f g : Ω → ℝ) (hf : Integrable f μ) (hg : Integrable g μ)
+    (h : ∀ A : Set Ω, MeasurableSet[m] A →
+      (∫ U in A, f U ∂μ) ≤ ∫ U in A, g U ∂μ) :
+    μ[f | m] ≤ᵐ[μ] μ[g | m] := by
+  have hf' : StronglyMeasurable[m] (μ[f | m]) := stronglyMeasurable_condExp
+  have hg' : StronglyMeasurable[m] (μ[g | m]) := stronglyMeasurable_condExp
+  have hfi : Integrable (μ[f | m]) μ := integrable_condExp
+  have hgi : Integrable (μ[g | m]) μ := integrable_condExp
+  apply ae_le_of_ae_le_trim (hm := hm)
+  apply ae_le_of_forall_setIntegral_le (hfi.trim hm hf') (hgi.trim hm hg')
+  intro A hA _
+  rw [← setIntegral_trim hm hf' hA, ← setIntegral_trim hm hg' hA,
+    setIntegral_condExp hm hf hA, setIntegral_condExp hm hg hA]
+  exact h A hA
+
+-- The record trial lower bound in the sigma algebra at the group record time.
+theorem record_trial_conditional (N m : ℕ) (p : ℝ)
+    (hp₀ : 1 / 2 < p) (hp₁ : p < 1) (A : Finset (Fin N)) (hA : A.Nonempty)
+    (y : ℤ) (hy : 0 ≤ y) :
+    let hS := isStoppingTime_sigmaA p m A hA y
+    ∀ᵐ U ∂arrayMeasure N,
+      (1-p)^((2*m-1)*A.card) ≤
+        (arrayMeasure N)[(GammaSet p m hA y).indicator (fun _ => (1 : ℝ)) |
+          hS.measurableSpace] U := by
+  dsimp only
+  let hS := isStoppingTime_sigmaA p m A hA y
+  let μ := arrayMeasure N
+  let G := GammaSet p m hA y
+  let c : ℝ := (1-p)^((2*m-1)*A.card)
+  let f : Array N → ℝ := fun _ => c
+  let g : Array N → ℝ := G.indicator (fun _ => 1)
+  have hG : MeasurableSet G := measurableSet_GammaSet m A hA y
+  have hfi : Integrable f μ := integrable_const _
+  have hgi : Integrable g μ := (integrable_const (1 : ℝ)).indicator hG
+  have hc : 0 ≤ 1-p := by linarith
+  have h := condExp_le_of_tests hS.measurableSpace_le μ f g hfi hgi (by
+    intro H hH
+    have hs (n : ℕ) : MeasurableSet[enlFilt p m n]
+        (H ∩ {U : Array N | sigmaA p m U hA y = (n : WithTop ℕ)}) :=
+      (hS.measurableSet_inter_eq_iff H n).mp
+        (hH.inter (hS.measurableSet_eq_of_countable' n))
+    have hb := record_trial_stopped N m p hp₀ hp₁ A hA y hy H hs
+    have hr := ENNReal.toReal_mono (measure_ne_top μ _) hb
+    rw [ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_ofReal hc] at hr
+    change (∫ U in H, c ∂μ) ≤ ∫ U in H, G.indicator (fun _ => (1 : ℝ)) U ∂μ
+    rw [setIntegral_const, smul_eq_mul, setIntegral_indicator hG,
+      setIntegral_one_eq_measureReal]
+    simpa only [c, μ, Measure.real_def, mul_comm] using hr)
+  change μ[f | hS.measurableSpace] ≤ᵐ[μ] μ[g | hS.measurableSpace] at h
+  have he : μ[f | hS.measurableSpace] = f :=
+    condExp_const hS.measurableSpace_le c
+  rw [he] at h
+  exact h
+
+end StoppedConditionalProbability
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -4062,3 +4126,5 @@ end ManuscriptStatements
 
 #print axioms ManuscriptStatements.spatial_uniform_real_exponential_moments
 #print axioms ManuscriptStatements.hstar_series_convergence
+
+#print axioms ManuscriptStatements.record_trial_conditional

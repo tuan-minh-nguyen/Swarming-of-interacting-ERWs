@@ -113,8 +113,9 @@ The workflow does not compile the LaTeX manuscript.
   Both workflow jobs passed, including the 1,322-declaration diameter audit.
 - This checkpoint verifies the regeneration occupation integrability and
   the joint uniform spatial exponential moment bounds. The current audit
-  contains 58 declarations, including the ordinary expectation formulation,
-  backward series convergence, real record-duration second moment and the
+  contains 59 declarations, including the ordinary expectation formulation,
+  backward series convergence, stopped record-trial conditional probability,
+  real record-duration second moment and the
   full ballistic inequality. The additional and strengthened statements
   await verification.
 
@@ -128,7 +129,7 @@ To replay the manuscript-statement audit after building the Lean libraries:
 ```bash
 export LEAN_PATH="$(lake env printenv LEAN_PATH)"
 lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
-python3 scripts/check_axioms.py manuscript-statements.log --expect 58
+python3 scripts/check_axioms.py manuscript-statements.log --expect 59
 ```
 
 ## Contributors
