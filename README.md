@@ -118,8 +118,8 @@ The workflow does not compile the LaTeX manuscript.
 
 The remaining checks are the general bounded record-reward identity
 (`record_reward_average`), its manuscript Cesàro formulation, and the
-application of successive-block independence to the actual finite
-regeneration paths. The number of audited declarations is not a completion
+verification of the newly added application of successive-block independence
+to the actual finite regeneration paths. The current audit contains 51 declarations. The number of audited declarations is not a completion
 percentage for the manuscript. Only a successful build and axiom audit
 certify a new checkpoint.
 
@@ -128,7 +128,7 @@ To replay the manuscript-statement audit after building the Lean libraries:
 ```bash
 export LEAN_PATH="$(lake env printenv LEAN_PATH)"
 lean -j1 -t0 -M 8000 audit/ManuscriptStatements.lean > manuscript-statements.log 2>&1
-python3 scripts/check_axioms.py manuscript-statements.log --expect 49
+python3 scripts/check_axioms.py manuscript-statements.log --expect 51
 ```
 
 ## Contributors

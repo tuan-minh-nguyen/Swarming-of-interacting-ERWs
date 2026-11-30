@@ -3378,6 +3378,163 @@ theorem successive_blocks_iid
 
 end IteratedRegeneration
 
+
+section ActualRegenerationPaths
+
+open ProbabilityTheory RawInitialPathLaw SwarmRawTimeStrictSum SwarmSeg
+
+-- A finite path is represented by its level, duration, and the path stopped
+-- at that duration. No positions after the regeneration enter this object.
+noncomputable def regenerationPathTime {N : ℕ} (X : RegenPath.Path N) : ℕ :=
+  (RegenPath.tau X (SwarmChainRegen.firstRegenLevel X : ℤ)).toNat
+
+noncomputable def regenerationPathBlock {N : ℕ} (X : RegenPath.Path N) :
+    ℕ × ℕ × RegenPath.Path N :=
+  (SwarmChainRegen.firstRegenLevel X, regenerationPathTime X,
+    fun n => X (min n (regenerationPathTime X)))
+
+noncomputable def regenerationPathFuture {N : ℕ} (X : RegenPath.Path N) : RegenPath.Path N :=
+  fun n i => X (regenerationPathTime X + n) i -
+    (SwarmChainRegen.firstRegenLevel X : ℤ)
+
+private theorem measurable_regenerationPathTime (N : ℕ) :
+    Measurable (regenerationPathTime (N := N)) := by
+  let F : RegenPath.Path N × ℕ → ℕ∞ :=
+    fun q => RegenPath.tau q.1 (q.2 : ℤ)
+  have hF : Measurable F := measurable_from_prod_countable_left fun d =>
+    measurable_tau_fixed (N := N) (d : ℤ)
+  exact (measurable_of_countable (fun e : ℕ∞ => e.toNat)).comp
+    (hF.comp (measurable_id.prodMk SwarmChainRegen.measurable_firstRegenLevel))
+
+private theorem measurable_regenerationPathBlock (N : ℕ) :
+    Measurable (regenerationPathBlock (N := N)) := by
+  have hT := measurable_regenerationPathTime N
+  have hP : Measurable (fun X : RegenPath.Path N =>
+      fun n => X (min n (regenerationPathTime X))) := by
+    apply measurable_pi_lambda
+    intro n
+    let G : RegenPath.Path N × ℕ → Fin N → ℤ := fun q => q.1 (min n q.2)
+    have hG : Measurable G := measurable_from_prod_countable_left fun t =>
+      measurable_pi_apply (min n t)
+    exact hG.comp (measurable_id.prodMk hT)
+  exact SwarmChainRegen.measurable_firstRegenLevel.prodMk (hT.prodMk hP)
+
+private theorem measurable_regenerationPathFuture (N : ℕ) :
+    Measurable (regenerationPathFuture (N := N)) := by
+  refine measurable_pi_lambda _ fun n => measurable_pi_lambda _ fun i => ?_
+  let G : RegenPath.Path N × ℕ → ℤ := fun q => q.1 (q.2+n) i
+  have hG : Measurable G := measurable_from_prod_countable_left fun t =>
+    (measurable_pi_apply i).comp (measurable_pi_apply (t+n))
+  exact (hG.comp (measurable_id.prodMk (measurable_regenerationPathTime N))).sub
+    ((measurable_of_countable (fun d : ℕ => (d : ℤ))).comp
+      SwarmChainRegen.measurable_firstRegenLevel)
+
+private theorem regenerationPathBlock_eq_on_cell {N : ℕ} (p : ℝ) (m : ℕ)
+    (hN : 0 < N) (q : LevelTime) {U : Array N}
+    (hU : U ∈ rawFirstCell p m q univ) :
+    regenerationPathBlock (posPath p m U) =
+      (q.1.1,q.1.2,fun n => pastProj p m q.1.2 U
+        ⟨min n q.1.2,Nat.lt_succ_of_le (min_le_right _ _)⟩) := by
+  have hD := firstLevel_eq_of_rawFirstCell p m q hN hU
+  have hT := firstTime_eq_of_rawFirstCell p m q hN hU
+  change SwarmChainRegen.firstRegenLevel (posPath p m U) = q.1.1 at hD
+  change regenerationPathTime (posPath p m U) = q.1.2 at hT
+  unfold regenerationPathBlock
+  rw [hD,hT]
+  rfl
+
+-- The one-block factorisation on the law of the paths themselves.
+theorem regeneration_path_factor (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1)
+    (A : Set (ℕ × ℕ × RegenPath.Path N)) (hA : MeasurableSet A)
+    (B : Set (RegenPath.Path N)) (hB : MeasurableSet B) :
+    let ν := (SwarmFB.seedCond (p := p) (m := m) (N := N)).map (posPath p m)
+    ν (regenerationPathBlock ⁻¹' A ∩ regenerationPathFuture ⁻¹' B) =
+      ν (regenerationPathBlock ⁻¹' A) * ν B := by
+  dsimp only
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let X := posPath (N := N) p m
+  let ν := μ.map X
+  let F := regenerationPathBlock (N := N)
+  let R := regenerationPathFuture (N := N)
+  let C (q : LevelTime) : Set (Fin (q.1.2+1) → Fin N → ℤ) :=
+    {Y | (q.1.1,q.1.2,fun n => Y
+      ⟨min n q.1.2,Nat.lt_succ_of_le (min_le_right _ _)⟩) ∈ A}
+  have hC (q : LevelTime) : MeasurableSet (C q) := by
+    have hY : Measurable (fun Y : Fin (q.1.2+1) → Fin N → ℤ =>
+        fun n : ℕ => Y ⟨min n q.1.2,Nat.lt_succ_of_le (min_le_right _ _)⟩) :=
+      measurable_pi_lambda _ (fun n => measurable_pi_apply _)
+    exact (measurable_const.prodMk (measurable_const.prodMk hY)) hA
+  let H := ⋃ q : LevelTime, rawFirstCell p m q univ ∩
+    {U | pastProj p m q.1.2 U ∈ C q}
+  have hN₀ : 0 < N := by omega
+  have hfinite : ∀ᵐ U ∂μ, RegenPath.D (X U) ≠ ⊤ := by
+    have hnull : arrayMeasure N {U | RegenPath.D (X U) = ⊤} = 0 := by
+      have h := ae_first_regeneration_finite (N := N) hp₀ hp₁ hm hN
+      simpa only [ae_iff, not_ne_iff] using h
+    rw [ae_iff]
+    simp only [not_ne_iff]
+    change μ {U | RegenPath.D (X U) = ⊤} = 0
+    rw [SwarmFB.seedCond_apply SwarmFB.measurableSet_seedSet]
+    have hz : arrayMeasure N (SwarmFB.seedSet (p := p) (m := m) (N := N) ∩
+        {U | RegenPath.D (X U) = ⊤}) = 0 :=
+      measure_mono_null Set.inter_subset_right hnull
+    rw [hz,mul_zero]
+  have hH : ∀ᵐ U ∂μ, (U ∈ H) = (F (X U) ∈ A) := by
+    filter_upwards [hfinite] with U hU
+    apply propext
+    constructor
+    · intro h
+      obtain ⟨q,hq⟩ := Set.mem_iUnion.mp h
+      rw [regenerationPathBlock_eq_on_cell p m hN₀ q hq.1]
+      exact hq.2
+    · intro h
+      have hx : U ∈ ⋃ q : LevelTime, rawFirstCell p m q univ := by
+        rw [iUnion_rawFirstCell_univ p m hN₀]
+        exact hU
+      obtain ⟨q,hq⟩ := Set.mem_iUnion.mp hx
+      refine Set.mem_iUnion.mpr ⟨q,hq,?_⟩
+      rw [regenerationPathBlock_eq_on_cell p m hN₀ q hq] at h
+      exact h
+  have hR (U : Array N) : R (X U) = firstFutureZ p m U := by
+    rfl
+  have hfactor := seed_regeneration_independence N m p hN hm hp₀ hp₁ C hC B hB
+  change μ (H ∩ {U | firstFutureZ p m U ∈ B}) = μ H * ν B at hfactor
+  change ν (F ⁻¹' A ∩ R ⁻¹' B) = ν (F ⁻¹' A) * ν B
+  rw [Measure.map_apply (measurable_posPath p m N)
+    (((measurable_regenerationPathBlock N) hA).inter ((measurable_regenerationPathFuture N) hB)),
+    Measure.map_apply (measurable_posPath p m N) ((measurable_regenerationPathBlock N) hA)]
+  have he₁ : μ (X ⁻¹' (F ⁻¹' A ∩ R ⁻¹' B)) =
+      μ (H ∩ {U | firstFutureZ p m U ∈ B}) := by
+    apply measure_congr
+    filter_upwards [hH] with U hU
+    change (F (X U) ∈ A ∧ R (X U) ∈ B) = (U ∈ H ∧ firstFutureZ p m U ∈ B)
+    rw [hU,hR]
+  have he₂ : μ (X ⁻¹' (F ⁻¹' A)) = μ H := by
+    apply measure_congr
+    exact hH.mono fun U hU => hU.symm
+  rw [he₁,he₂,hfactor]
+
+-- Successive actual finite regeneration paths are IID under P*.
+theorem actual_regeneration_paths_iid (N m : ℕ) [Nonempty (Fin N)] (p : ℝ)
+    (hN : 2 ≤ N) (hm : 2 ≤ m) (hp₀ : 1 / 2 < p) (hp₁ : p < 1) :
+    let ν := (SwarmFB.seedCond (p := p) (m := m) (N := N)).map (posPath p m)
+    iIndepFun (successiveBlock (regenerationPathBlock (N := N)) regenerationPathFuture) ν ∧
+      ∀ n, ν.map (successiveBlock regenerationPathBlock regenerationPathFuture n) =
+        ν.map regenerationPathBlock := by
+  dsimp only
+  let μ := SwarmFB.seedCond (p := p) (m := m) (N := N)
+  let _ : IsProbabilityMeasure μ := SwarmFB.seedCond_isProbabilityMeasure
+    (SwarmSeed.strictPos_measure_ne_zero hp₀ hp₁ hm hN)
+  let ν := μ.map (posPath p m)
+  let _ : IsProbabilityMeasure ν := Measure.isProbabilityMeasure_map
+    (measurable_posPath p m N).aemeasurable
+  exact successive_blocks_iid (μ := ν) regenerationPathBlock regenerationPathFuture
+    (measurable_regenerationPathBlock N) (measurable_regenerationPathFuture N)
+    (fun A B hA hB => regeneration_path_factor N m p hN hm hp₀ hp₁ A hA B hB)
+
+end ActualRegenerationPaths
+
 end ManuscriptStatements
 
 #print axioms ManuscriptStatements.common_speed
@@ -3456,3 +3613,6 @@ end ManuscriptStatements
 #print axioms ManuscriptStatements.seed_regeneration_independence
 
 #print axioms ManuscriptStatements.successive_blocks_iid
+
+#print axioms ManuscriptStatements.regeneration_path_factor
+#print axioms ManuscriptStatements.actual_regeneration_paths_iid
