@@ -3,8 +3,8 @@
 This record covers the model, the two principal theorems, and the
 statement-level coverage of the 21 numbered results in the manuscript.
 It is not a line-by-line formalisation of the LaTeX proofs.
-Successful proof checking is recorded separately in
-[VERIFICATION-94cc7117.md](VERIFICATION-94cc7117.md).
+Reproduction commands and proof-checking results are recorded in the
+[README](../README.md#verification).
 
 ## Main speed declarations
 
@@ -35,6 +35,9 @@ division by zero at time zero is irrelevant to the eventual limit.
 
 ## Conditional independence and auxiliary scope
 
+For the distinction between raw and projected auxiliary processes, see
+[the auxiliary-process note](PROOF-ROUTE-NOTE.md).
+
 For the genuine conditional law of revealed coordinates, use
 `Swarming.Enl.enl_fresh_law` and `Swarming.Enl.condExp_pattern_enl`.
 `Transition.conditional_jumpLaw` fixes exact real-valued histories, which can
@@ -59,8 +62,8 @@ manuscript's LaTeX references and the declarations in
 [`audit/ManuscriptStatements.lean`](../audit/ManuscriptStatements.lean),
 unless a different module is indicated.
 
-Both workflow jobs passed in [CI run 46393272549](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46393272549)
-at [`e2f68e5`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/e2f68e59cdc01827a857d883c2eebbb188fa7f28).
+Both workflow jobs passed in [CI run 46398134830](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46398134830)
+at [`068a2e2`](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/commit/068a2e2370ef7c44d68049d8748ee56b334581c0).
 All 71 manuscript declarations, 18,361 Swarm declarations and 1,322 diameter
 declarations passed the axiom checks.
 
@@ -70,7 +73,7 @@ manuscript proofs.
 | Manuscript reference | Lean declaration(s) | Scope |
 | --- | --- | --- |
 | `main` | `common_speed`, `M4Blk.main_claim` | Verified |
-| `maxdistance` | `Swarming.swarm_diameter` | Verified in the principal theorem certificate |
+| `maxdistance` | `Swarming.swarm_diameter` | Verified in the linked CI run |
 | `crossing` | `crossing_stopped`, `crossing_at_time`, `crossing_conditional` | Verified; conditional formulation for everywhere-finite stopping times |
 | `transience` | `transience` | Verified convergence and uniform sublinear backward displacement |
 | `ball` | `ballistic` | Verified full liminf–limsup inequality with the constant chosen before N |

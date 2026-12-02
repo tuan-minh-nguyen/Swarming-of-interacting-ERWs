@@ -27,7 +27,5 @@ remaining diameter modules are covered by the theorem replay. The common
 witness for the almost-sure bounds, limiting law and both tails is in
 [Main.lean](../SwarmDiameter/Main.lean).
 
-For reproduction use the verification commands in the root
-[README](../README.md#verification). The current counts and raw logs are kept
-in [VERIFICATION-94cc7117.md](VERIFICATION-94cc7117.md), rather than repeated
-in this note.
+For reproduction and the current verification status, use the
+[README](../README.md#verification).

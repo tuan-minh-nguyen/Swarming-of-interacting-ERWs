@@ -94,7 +94,7 @@ Lean 4.33.1; dependencies are pinned in
 - Theorem 1.2 (swarm diameter): verified.
 - Manuscript-statement audit: **71/71 declarations verified**.
 
-[Successful CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46393272549) ·
+[Successful CI run](https://github.com/tuan-minh-nguyen/Swarming-of-interacting-ERWs/actions/runs/46398134830) ·
 [Statement correspondence](docs/STATEMENT-REVIEW.md).
 
 The audit checks Lean statements and proofs, not LaTeX compilation or
